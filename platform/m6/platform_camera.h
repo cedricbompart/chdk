@@ -94,6 +94,8 @@
 #define ISO_REAL_TO_MARKET_MULT           1
 #define ISO_REAL_TO_MARKET_SHIFT          0
 #define ISO_REAL_TO_MARKET_ROUND          0
+// lowest ISO of Canon's menu (iso_table, from the firmware)
+#define CAM_MIN_ISO_OVERRIDE              100
 #define cam_CalibrationIlluminant2        21 // D65
 
 #define CAM_HAS_DISPLAY_REFRESH_FLAG      1 // 'display_needs_refresh' variable is available to trigger CHDK UI update
