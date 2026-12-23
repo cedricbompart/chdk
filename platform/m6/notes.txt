@@ -44,6 +44,11 @@ works:
   (EF-M 18-55mm at 18 mm: f/3.7 to f/22), so the image and its EXIF
   and DNG show the aperture actually used. Lenses without contacts are
   not clamped
+- DNG lens tags from the fitted lens: LensInfo has its focal range
+  (f-numbers 0, as in Canon's files) and LensModel its name, the same
+  as in the CR2
+- DNG white balance (AsShotNeutral) with a WB preset: the same as the
+  CR2's
 - non Canon files in A/DCIM: creating a file in the Canon image folder
   with fopen/fwrite, shooting, removing it, shooting again, then
   playback; no crash
@@ -71,9 +76,12 @@ known issues:
   ISO set before it (about 2048 from ISO 320 up, 511 up to ISO 250).
   The DNG black level is measured, so the image is right, but
   that frame has about 0.15 stop less highlight headroom
-- at ISO 12800 and 25600 two of the four colour channels have a black
-  level up to 8 lower than the greens; the DNG has one value for all
+- at ISO 12800 and 25600 the red and blue channels have a black level
+  up to about 10 lower than the greens; the DNG has one value for all
   four (about 6% of the noise at those ISOs)
+- with Auto WB the DNG white balance can differ from the CR2's by up to
+  about 7%: Canon refines its Auto WB from the image after CHDK has
+  taken it for the DNG, and only the CR2 gets the refined value
 - no DNG in Hybrid Auto: with DNG saving on, the DNGs and the digest
   movie get in each other's way (DNGs missing or cut short, or no
   digest movie), so CHDK raw is off in that mode
