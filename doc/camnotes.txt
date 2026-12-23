@@ -1,7 +1,7 @@
 
 *** Build Information ***
 CHDK for m6 fw:101a PID:12997 
-build:1.7.0-0 date:Wed, 16 Dec 2026 17:10:04 +0000
+build:1.7.0-0 date:Thu, 17 Dec 2026 10:11:12 +0000
 
 *** Camera specific notes ***
 ---- EOS M6 ----
@@ -24,9 +24,13 @@ works:
 - startup with the power button, including the first start after
   closing the battery/card door or changing the lens
 - ROM crash log: Misc -> Debug parameters -> Save ROM crash log
-- DNG saving: camera name, black level (511), active area, crop
+- DNG saving: camera name, black level, active area, crop
   (matches the Canon JPEG area), CFA pattern and colour checked;
   the raw data is identical to the Canon CR2 of the same shot
+- DNG black level: measured from the masked border on every shot,
+  within about 2 of the dark frame level up to ISO 12800 and 4 at
+  ISO 25600 (511 at ISO 100-250, 2048 from ISO 320, falling to about
+  2025 at ISO 25600; dark frames at 1/100 and 4 s)
 - DNG together with Canon RAW (turn off RAW Exceptions ->
   Disable Raw @ Canon RAW)
 - burst DNG: 10 frames in Continuous L, about 0.7 fps
@@ -70,9 +74,12 @@ known issues:
   YUV overlay (CAM_DRAW_YUV) instead of the RGBA overlay
 - no focus control
 - the first frame of a CHDK ISO override keeps the black level of the
-  ISO set before it (about 2048 from ISO 320 up, 511 at ISO 100 and
-  200). The DNG black level is measured, so the image is right, but
+  ISO set before it (about 2048 from ISO 320 up, 511 up to ISO 250).
+  The DNG black level is measured, so the image is right, but
   that frame has about 0.15 stop less highlight headroom
+- at ISO 12800 and 25600 two of the four colour channels have a black
+  level up to 8 lower than the greens; the DNG has one value for all
+  four (about 6% of the noise at those ISOs)
 - no DNG in Hybrid Auto: with DNG saving on, the DNGs and the digest
   movie get in each other's way (DNGs missing or cut short, or no
   digest movie), so CHDK raw is off in that mode
@@ -100,9 +107,9 @@ sub/expo_override.c    Tv, Av and ISO overrides and bracketing, EXIF
 sub/101a/stubs_entry_2.S  firmware functions found by hand, with the
                        evidence for each
 kbd.c                  keys and shutter (from the release switch GPIOs)
-shooting.c             ISO/Tv/Av tables (generated, see
-                       .m6-scripts/gen_expo_tables.py), capture mode
-                       list, set_capture_mode through CtrlSrv
+shooting.c             ISO/Tv/Av tables (generated from Canon's own
+                       lists in the firmware), capture mode list,
+                       set_capture_mode through CtrlSrv
 lib.c                  display, overlay, viewport sizes, LEDs, raw
                        buffer fallback
 main.c, wrappers.c     focal length, battery, lens and focus wrappers
@@ -119,7 +126,7 @@ Exposure overrides by scenario (all in sub/expo_override.c):
 Av is clamped to the lens range; a lens without contacts is not clamped.
 
 ---- Memory browser and MMU ----
-Memory map, from the runtime MMU tables (MMU_MAP.CSV, GM1.01A):
+Memory map, from the MMU tables at runtime (GM1.01A):
 
   0x00000000-0x00000fff  fault: NULL pointer guard, any access is a
                          data abort
