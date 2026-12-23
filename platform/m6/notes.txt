@@ -30,7 +30,11 @@ works:
   DNG show each frame's exposure. ISO bracketing works with a fixed or
   an Auto ISO, and the ISO setting is back afterwards
 - ISO override from the CHDK menu in Continuous L, with a fixed ISO
-  (with an Auto ISO it takes the same path, not tested on its own)
+  (with an Auto ISO it takes the same path, not tested on its own);
+  the first frame has the same brightness as the following ones
+- CHDK ISO below 100 is raised to 100, the lowest ISO Canon offers
+  (CAM_MIN_ISO_OVERRIDE): below it the sensor stays at ISO 100 while
+  the EXIF and DNG would say the lower value
 - CHDK Av is clamped to the lens's aperture range at its current zoom
   (EF-M 18-55mm at 18 mm: f/3.7 to f/22), so the image and its EXIF
   and DNG show the aperture actually used. Lenses without contacts are
@@ -58,6 +62,10 @@ known issues:
 - the CHDK overlay flickers in record mode, because it still uses the
   YUV overlay (CAM_DRAW_YUV) instead of the RGBA overlay
 - no focus control
+- the first frame of a CHDK ISO override keeps the black level of the
+  ISO set before it (about 2048 from ISO 320 up, 511 at ISO 100 and
+  200). The DNG black level is measured, so the image is right, but
+  that frame has about 0.15 stop less highlight headroom
 - no DNG in Hybrid Auto: with DNG saving on, the DNGs and the digest
   movie get in each other's way (DNGs missing or cut short, or no
   digest movie), so CHDK raw is off in that mode
@@ -103,12 +111,6 @@ Exposure overrides by scenario (all in sub/expo_override.c):
   EXIF, CR2 and DNG of each frame  works       works         works
   manual lens (no contacts)        -           not tested    -
 Av is clamped to the lens range; a lens without contacts is not clamped.
-CHDK ISO below 100 is raised to 100 (CAM_MIN_ISO_OVERRIDE): lower values
-leave the sensor at ISO 100 while the EXIF and DNG say the lower value.
-Known limitation: the first frame of a CHDK ISO override keeps the black
-level of the ISO set before it (about 2048 from ISO 320 up, 511 at ISO
-100/200). The DNG black level is measured, so the image is right; the
-frame loses about 0.15 stop of highlight headroom.
 
 ---- Memory browser and MMU ----
 Memory map, from the runtime MMU tables (MMU_MAP.CSV, GM1.01A):

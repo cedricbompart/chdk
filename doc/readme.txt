@@ -59,7 +59,7 @@ What are scripts? Scripts are Lua or uBASIC language programs that give you the 
 
 *** Build Information ***
 CHDK for m6 fw:101a PID:12997 
-build:1.7.0-0 date:Wed, 16 Dec 2026 12:47:25 +0000
+build:1.7.0-0 date:Wed, 16 Dec 2026 16:04:23 +0000
 
 *** Camera specific notes ***
 ---- EOS M6 ----
@@ -94,7 +94,11 @@ works:
   DNG show each frame's exposure. ISO bracketing works with a fixed or
   an Auto ISO, and the ISO setting is back afterwards
 - ISO override from the CHDK menu in Continuous L, with a fixed ISO
-  (with an Auto ISO it takes the same path, not tested on its own)
+  (with an Auto ISO it takes the same path, not tested on its own);
+  the first frame has the same brightness as the following ones
+- CHDK ISO below 100 is raised to 100, the lowest ISO Canon offers
+  (CAM_MIN_ISO_OVERRIDE): below it the sensor stays at ISO 100 while
+  the EXIF and DNG would say the lower value
 - CHDK Av is clamped to the lens's aperture range at its current zoom
   (EF-M 18-55mm at 18 mm: f/3.7 to f/22), so the image and its EXIF
   and DNG show the aperture actually used. Lenses without contacts are
@@ -122,6 +126,10 @@ known issues:
 - the CHDK overlay flickers in record mode, because it still uses the
   YUV overlay (CAM_DRAW_YUV) instead of the RGBA overlay
 - no focus control
+- the first frame of a CHDK ISO override keeps the black level of the
+  ISO set before it (about 2048 from ISO 320 up, 511 at ISO 100 and
+  200). The DNG black level is measured, so the image is right, but
+  that frame has about 0.15 stop less highlight headroom
 - no DNG in Hybrid Auto: with DNG saving on, the DNGs and the digest
   movie get in each other's way (DNGs missing or cut short, or no
   digest movie), so CHDK raw is off in that mode
