@@ -2,6 +2,8 @@
 #include "platform.h"
 #include "core.h"
 #include "keyboard.h"
+#include "camera_info.h"
+#include "shooting.h"
 
 #include "main.h"
 
@@ -43,6 +45,26 @@ int get_zoom_x(__attribute__ ((unused))int zp) {
 	// ratio x10; wide is 0 without a lens
 	int wide = _GetLensWideFocalLength();
 	return wide ? _GetLensCurrentFocalLength() * 10 / wide : 10;
+}
+
+/**
+ * @header shooting.h
+ */
+void get_lens_name(char *buf, int size) {
+	char *name;
+	unsigned char len;
+	_get_ef_lens_name(&name, &len);
+	if (len >= size)
+		len = size - 1;
+	memcpy(buf, name, len);
+	buf[len] = 0;
+}
+
+// DNG LensInfo focal range (mm) from the fitted lens; the f-numbers stay 0/1 (unknown), as in
+// Canon's LensSpecification. 0 without a lens or with a lens without contacts.
+void update_dng_lens_info(void) {
+	camera_sensor.lens_info[0] = _GetLensWideFocalLength();
+	camera_sensor.lens_info[2] = _GetLensTeleFocalLength();
 }
 
 /**

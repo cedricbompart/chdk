@@ -70,6 +70,7 @@ const int cam_LinearResponseLimit[]     = {1,1};
 const int cam_AnalogBalance[]           = {1,1,1,1,1,1};
 static char cam_name[32]                = "";
 static char artist_name[64]             = "";
+static char lens_name[64]               = "";
 static char copyright[64]               = "";
 const short cam_PreviewBitsPerSample[]  = {8,8,8};
 const int cam_Resolution[]              = {180,1};
@@ -224,6 +225,7 @@ dir_entry ifd1[]={
 #define FLASH_MODE_TAG              0x9209
 #define SSTIME_TAG                  0x9290
 #define SSTIME_ORIG_TAG             0x9291
+#define LENS_MODEL_TAG              0xA434
 
 dir_entry exif_ifd[]={
     {0x829A, T_RATIONAL,   1,  (int)cam_shutter},          // Shutter speed
@@ -243,6 +245,7 @@ dir_entry exif_ifd[]={
     {0x9290, T_ASCII|T_PTR,4,  (int)cam_subsectime},       // DateTime milliseconds
     {0x9291, T_ASCII|T_PTR,4,  (int)cam_subsectime},       // DateTimeOriginal milliseconds
     {0xA405, T_SHORT|T_PTR,1,  (int)&exif_data.effective_focal_length},    // FocalLengthIn35mmFilm
+    {0xA434, T_ASCII|T_PTR,64, (int)lens_name},           // LensModel: skipped if the camera gives no name
     {0, T_EOL, 0, 0},
 };
 
@@ -577,6 +580,10 @@ void create_dng_header(int ver1_1, int minimal)
     get_tag(IFD_EXIF, FLASH_MODE_TAG)->offset = get_flash_mode_for_exif(exif_data.flash_mode, exif_data.flash_fired);
     get_tag(IFD_EXIF, SSTIME_TAG)->count = get_tag(IFD_EXIF, SSTIME_ORIG_TAG)->count = strlen(cam_subsectime)+1;
 
+    get_tag(IFD_EXIF, LENS_MODEL_TAG)->count = strlen(lens_name) + 1;
+    if (lens_name[0] == 0)
+        get_tag(IFD_EXIF, LENS_MODEL_TAG)->type |= T_SKIP;
+
     // Skip color matrix and calibration entries that aren't defined for the camera
     if (camera_sensor.calibration_illuminant2 == 0)
     {
@@ -774,6 +781,7 @@ void capture_data_for_exif(void)
     if (camera_info.params.artist_name) get_parameter_data(camera_info.params.artist_name, &artist_name, sizeof(artist_name));
     else if (camera_info.params.owner_name) get_parameter_data(camera_info.params.owner_name, &artist_name, 32);
     if (camera_info.params.copyright) get_parameter_data(camera_info.params.copyright, &copyright, sizeof(copyright));
+    get_lens_name(lens_name, sizeof(lens_name));
     get_property_case(camera_info.props.flash_mode, &exif_data.flash_mode, sizeof(exif_data.flash_mode));
     get_property_case(camera_info.props.flash_fire, &exif_data.flash_fired, sizeof(exif_data.flash_fired));
     get_property_case(camera_info.props.metering_mode, &exif_data.metering_mode, sizeof(exif_data.metering_mode));

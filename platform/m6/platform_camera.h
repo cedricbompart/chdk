@@ -59,7 +59,7 @@
 #define CAM_CROP_ORIGIN_Y                 12
 #undef  CAM_SENSOR_BITS_PER_PIXEL
 #define CAM_SENSOR_BITS_PER_PIXEL         14
-#define CAM_DNG_LENS_INFO                 { 180,10,550,10,35,10,56,10 } // 18-55mm
+#define CAM_DNG_LENS_INFO                 { 0,1,0,1,0,1,0,1 } // focal range filled per shot (update_dng_lens_info)
 #define cam_CFAPattern                    0x02010100
 #define cam_CalibrationIlluminant1        17 // Standard light A
 #define cam_CalibrationIlluminant2        21 // D65

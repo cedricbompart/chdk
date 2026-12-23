@@ -264,12 +264,15 @@ static void fix_exif_overrides(char **shot)
 // raw hook (wrapper capt_seq_raw_hook): CHDK sets the next burst frame's Tv, Av or Sv here
 // (shooting_bracketing, from raw processing). Canon goes back to its own values for each frame,
 // so keep what CHDK set.
+extern void update_dng_lens_info(void);     // main.c
+
 void capt_seq_raw_hook_c(void)
 {
     // let shooting_set_sv96 see the user's ISO mode again, not the one set for this frame
     if (iso_mode_fixed)
         set_iso_mode_prop(iso_user_mode);
     expo_override_snapshot();
+    update_dng_lens_info();     // read by the DNG header code in the CHDK raw hook
     capt_seq_hook_raw_here();
     expo_override_keep_changes(0, 0);
     iso_override_to_fixed_mode();
