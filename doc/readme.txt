@@ -59,7 +59,7 @@ What are scripts? Scripts are Lua or uBASIC language programs that give you the 
 
 *** Build Information ***
 CHDK for m6 fw:101a PID:12997 
-build:1.7.0-0 date:Wed, 16 Dec 2026 16:04:23 +0000
+build:1.7.0-0 date:Wed, 16 Dec 2026 17:10:04 +0000
 
 *** Camera specific notes ***
 ---- EOS M6 ----
@@ -93,9 +93,10 @@ works:
 - Tv, Av and ISO bracketing in Continuous L: the JPEG EXIF, CR2 and
   DNG show each frame's exposure. ISO bracketing works with a fixed or
   an Auto ISO, and the ISO setting is back afterwards
-- ISO override from the CHDK menu in Continuous L, with a fixed ISO
-  (with an Auto ISO it takes the same path, not tested on its own);
-  the first frame has the same brightness as the following ones
+- Av and ISO overrides from the CHDK menu, and a script Av, in P mode:
+  single shot and Continuous L, with a fixed or an Auto ISO; the JPEG
+  EXIF, CR2 and DNG show the override, and the first frame of a burst
+  has the same brightness as the following ones
 - CHDK ISO below 100 is raised to 100, the lowest ISO Canon offers
   (CAM_MIN_ISO_OVERRIDE): below it the sensor stays at ISO 100 while
   the EXIF and DNG would say the lower value
@@ -138,7 +139,6 @@ known issues:
   a change requested during another change is ignored
 
 not tested yet:
-- Av override, and the ISO override from the CHDK menu in P mode
 - Av clamp with a manual lens (no contacts) and at other zoom positions
 - long exposure noise reduction (dark frame) control
 - dials and other keys, movie modes and settings, FI2
@@ -167,11 +167,11 @@ main.c, wrappers.c     focal length, battery, lens and focus wrappers
 
 Exposure overrides by scenario (all in sub/expo_override.c):
   scenario                         Tv          Av            ISO
-  single shot, script              works       not tested    works
-  single shot, menu override       works       not tested    not tested in P
-  burst, menu override             works       not tested    works (fixed ISO;
-                                                             Auto not tested)
-  burst, bracketing                works       works         works (fixed or Auto)
+  single shot, script              works       works         works
+  single shot, menu override       works       works         works (fixed or Auto)
+  burst, menu override             works       works         works (fixed or Auto)
+  burst, bracketing                works       works         works (fixed or Auto,
+                                                             also in P)
   EXIF, CR2 and DNG of each frame  works       works         works
   manual lens (no contacts)        -           not tested    -
 Av is clamped to the lens range; a lens without contacts is not clamped.
