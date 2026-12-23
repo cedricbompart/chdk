@@ -31,7 +31,7 @@ void shutdown() {
  */
 void debug_led(int state) {
 	volatile long *p = (void*) LED;
-	*p = ((state) ? 0x4d0002 : 0x4c0003);
+	*p = ((state) ? 0x024d0002 : 0x024c0003);
 }
 
 /**
@@ -73,7 +73,9 @@ char* hook_raw_image_addr() {
 	if (current_raw_addr) {
 		return current_raw_addr;
 	}
-	return (char*) 0x48c57740; // TODO
+	// before the first shot (benchmark): Canon's first raw buffer
+	extern char *raw_buffer_table[];
+	return raw_buffer_table[0];
 }
 
 /**

@@ -40,9 +40,9 @@ int get_focal_length(__attribute__ ((unused))int zp) {
  * @header shooting.h
  */
 int get_zoom_x(__attribute__ ((unused))int zp) {
-	// TODO: why the 100 ?
-	return _GetLensCurrentFocalLength() * 100
-			/ (_GetLensWideFocalLength() * 100);
+	// ratio x10; wide is 0 without a lens
+	int wide = _GetLensWideFocalLength();
+	return wide ? _GetLensCurrentFocalLength() * 10 / wide : 10;
 }
 
 /**

@@ -25,11 +25,6 @@ void capt_seq_raw_addr_init(char **shot)
     fix_exif_overrides(shot);
 }
 
-void clear_current_raw_addr(void)
-{
-    current_raw_addr = NULL;
-}
-
 // Hooks called from the copied firmware code (code_gen.txt) where r0-r3, ip and lr still hold live
 // values: save every register around the C body.
 
