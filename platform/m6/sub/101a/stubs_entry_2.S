@@ -26,6 +26,8 @@ NHSTUB(GetLensWideFocalLength,              0xe03f4573)
 NHSTUB(GetLensTeleFocalLength,              0xe03f4585)
 // EFLensApi: (char **name, unsigned char *length), the name from the lens, not NUL-terminated (RegistLensName_FW 0xe0412363)
 NHSTUB(get_ef_lens_name,                    0xe02c4951)
+// GainTable.c: (index) the sensor gain table in use, from the camera's calibration data
+NHSTUB(get_gain_table,                      0xe0132c2b)
 
 // cache maintenance called by the firmware boot code copied into boot.c (code_gen2 names the calls from these stubs)
 NHSTUB(dcache_clean_by_mva,                 0xe036ba79)

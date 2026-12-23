@@ -230,6 +230,9 @@ void raw_process(void)
     else
         camera_sensor.black_level = CAM_BLACK_LEVEL;
 #endif
+#if defined(CAM_CALC_WHITE_LEVEL)
+    camera_sensor.white_level = camera_white_level(camera_sensor.black_level);
+#endif
 
     if ((conf.save_raw && conf.dng_raw && is_raw_enabled()) 
         || (camera_info.remotecap.file_target & PTP_CHDK_CAPTURE_DNGHDR))

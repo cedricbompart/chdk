@@ -44,6 +44,14 @@ works:
   (EF-M 18-55mm at 18 mm: f/3.7 to f/22), so the image and its EXIF
   and DNG show the aperture actually used. Lenses without contacts are
   not clamped
+- DNG white level: set on every shot from Canon's own digital gain
+  trim, so it matches where the raw clips: 13508 at ISO 320 and 640,
+  13262 at ISO 1250, 16383 at ISO 400, 800, 1600, 3200 and 12800. At ISO
+  100-250 the greens clip early, so it is 15600 (RawTherapee's level)
+  and 12573 at ISO 160
+- RAW histogram: counts the over-exposed pixels against the shot's
+  white level, and the darkest bucket no longer spills into the next
+  channel at ISO 100-250
 - DNG lens tags from the fitted lens: LensInfo has its focal range
   (f-numbers 0, as in Canon's files) and LensModel its name, the same
   as in the CR2
@@ -67,8 +75,6 @@ works:
   setmode.lua, vidtest.lua
 
 known issues:
-- DNG white level is 16383, but green clips at about 15600-15870
-  (ISO 100), so blown highlights can turn magenta
 - the CHDK overlay flickers in record mode, because it still uses the
   YUV overlay (CAM_DRAW_YUV) instead of the RGBA overlay
 - no focus control

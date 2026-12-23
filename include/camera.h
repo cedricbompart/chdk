@@ -177,6 +177,8 @@
     #undef  CAM_CALC_BLACK_LEVEL                // Set this to enable dynamic Black Level calculation from RAW sensor data
                                                 // E.G. G1X may use black = 2048 for long exposures at high ISO
                                                 // TODO: Raw Merge code does not use this - merging files with different black points may give strange results
+    #undef  CAM_CALC_WHITE_LEVEL                // Set this when the port provides camera_white_level(): the shot's clip level for the DNG,
+                                                // e.g. lower where the camera trims the sensor gain down digitally
     #undef  DNG_EXT_FROM                        // Extension in the cameras known extensions to replace with .DNG to allow DNG
                                                 // files to be transfered over standard PTP. Only applicable to older cameras
 

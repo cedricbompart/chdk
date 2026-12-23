@@ -126,6 +126,7 @@
 #define CAM_DATE_FOLDER_NAMING            0x80
 #define CAM_QUALITY_OVERRIDE              1
 #define CAM_CALC_BLACK_LEVEL              1
+#define CAM_CALC_WHITE_LEVEL              1 // camera_white_level (main.c): from Canon's digital gain trim
 #define CAM_SHOW_OSD_IN_SHOOT_MENU        1
 #undef  CAM_AV_OVERRIDE_IRIS_FIX          // MoveIrisWithAv asserts (KerSem.c 314): its semaphore [0x3d344] exists only after the Mecha.Create eventproc
 #define CAM_DRIVE_MODE_FROM_TIMER_MODE    1
