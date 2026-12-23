@@ -45,8 +45,9 @@ static void dump_memory()
     // zero size means all RAM
     if (conf.memdmp_size == 0) conf.memdmp_size = (unsigned int)camera_info.maxramaddr + 1;
     // enforce RAM area
-    if ((unsigned int)conf.memdmp_start > (unsigned int)camera_info.maxramaddr)
-        conf.memdmp_start = 0;
+    if ((unsigned int)conf.memdmp_start > (unsigned int)camera_info.maxramaddr
+        || (unsigned int)conf.memdmp_start < (unsigned int)camera_info.minramaddr)
+        conf.memdmp_start = camera_info.minramaddr;
     if ( (unsigned int)conf.memdmp_start + (unsigned int)conf.memdmp_size > ((unsigned int)camera_info.maxramaddr+1) )
         conf.memdmp_size = (unsigned int)camera_info.maxramaddr + 1 - (unsigned int)conf.memdmp_start;
 

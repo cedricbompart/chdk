@@ -57,6 +57,11 @@ function check_one()
 		methodstr="canon"
 		oldmode=capmode.get_canon()
 		status=set_capture_mode_canon(reqmode)
+		-- set_capture_mode_canon is asynchronous on some cameras, wait up to 3 s for the change
+		local t0=get_tick_count()
+		while status and capmode.get_canon() ~= reqmode and get_tick_count() - t0 < 3000 do
+			sleep(10)
+		end
 		newmode=capmode.get_canon()
 	else
 		methodstr="chdk"

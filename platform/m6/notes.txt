@@ -1,0 +1,101 @@
+---- EOS M6 ----
+processor:    DIGIC 7 (Cortex A9)
+architecture: ARMv7-a
+sensor:       22.3mm x 14.9mm CMOS, 6288 x 4056 pixels (raw)
+aspect ratio: 3:2
+image size:   6000 x 4000
+raw:          14 bit
+iso:          100-25600 (H: 51200)
+interface:    micro USB, WiFi, Bluetooth, NFC
+port:         micro HDMI, 3.5mm stereo jack (microphone), hot shoe
+battery:      LP-E17
+
+firmware:     1.0.1 (GM1.01A) only
+alt key:      WiFi button
+
+---- Tested (GM1.01A, EF-M 18-55mm) ----
+works:
+- startup with the power button, including the first start after
+  closing the battery/card door or changing the lens
+- ROM crash log: Misc -> Debug parameters -> Save ROM crash log
+- DNG saving: camera name, black level (511), active area, crop
+  (matches the Canon JPEG area), CFA pattern and colour checked;
+  the raw data is identical to the Canon CR2 of the same shot
+- DNG together with Canon RAW (turn off RAW Exceptions ->
+  Disable Raw @ Canon RAW)
+- burst DNG: 10 frames in Continuous L, about 0.7 fps
+- Tv override: 1/500 and 80 s (extended range beyond 64 s), also
+  recorded in the JPEG EXIF
+- Tv, Av and ISO bracketing in Continuous L: the JPEG EXIF, CR2 and
+  DNG show each frame's exposure. ISO bracketing works with a fixed or
+  an Auto ISO, and the ISO setting is back afterwards
+- ISO override from the CHDK menu in Continuous L, with a fixed or an
+  Auto ISO
+- CHDK Av is clamped to the lens's aperture range at its current zoom
+  (EF-M 18-55mm at 18 mm: f/3.7 to f/22), so the image and its EXIF
+  and DNG show the aperture actually used. Lenses without contacts are
+  not clamped
+- non Canon files in A/DCIM: creating a file in the Canon image folder
+  with fopen/fwrite, shooting, removing it, shooting again, then
+  playback; no crash
+- SD card: Canon runs a UHS-I card at speed_id 9 (195 MHz, SDR104),
+  the highest the firmware allows; Benchmark Write (RAW) 82237 KB/s
+  on a SanDisk Extreme Pro 64 GB
+- memory browser, with MINRAMADDR = 0x1000
+- live histogram
+- zebra
+- edge overlay, live and frozen
+- USB remote, single switch type: plugging in and unplugging the
+  cable of a USB battery pack shoots
+- Playback key in ALT mode: switches between play and record, and CHDK
+  stays in ALT mode
+- test scripts: hdr.lua, ubtest.bas, mftest.lua, fmath.lua, hooktest.lua,
+  setmode.lua, vidtest.lua
+
+known issues:
+- DNG white level is 16383, but green clips at about 15600-15870
+  (ISO 100), so blown highlights can turn magenta
+- the CHDK overlay flickers in record mode, because it still uses the
+  YUV overlay (CAM_DRAW_YUV) instead of the RGBA overlay
+- no focus control
+- no DNG in Hybrid Auto: with DNG saving on, the DNGs and the digest
+  movie get in each other's way (DNGs missing or cut short, or no
+  digest movie), so CHDK raw is off in that mode
+- set_capture_mode returns before the mode has changed (it takes up to
+  1 s); scripts that need the new mode must wait for capmode.get(), and
+  a change requested during another change is ignored
+
+not tested yet:
+- Av override, and the ISO override from the CHDK menu in P mode
+- Av clamp with a manual lens (no contacts) and at other zoom positions
+- long exposure noise reduction (dark frame) control
+- dials and other keys, movie modes and settings, FI2
+- PTP (chdkptp), edge detection and zebra on an HDMI display
+
+---- Memory browser and MMU ----
+Memory map, from the runtime MMU tables (MMU_MAP.CSV, GM1.01A):
+
+  0x00000000-0x00000fff  fault: NULL pointer guard, any access is a
+                         data abort
+  0x00001000-0x3fffffff  normal, cached, RW, PA = VA: the 1 GB of RAM
+  0x40000000-0xbfffffff  normal, non-cacheable, RW, PA = VA: the
+                         uncached view of RAM (mirrored by the memory
+                         controller at 0x40000000), plus the Zico area
+                         from 0x80000000
+  0xc0000000-0xdeffffff  device, XN, with gaps: I/O registers (L2 cache
+                         controller at 0xc1100000, GPIOs at 0xd2.. and
+                         0xd5..)
+  0xdf000000-0xdfffffff  normal, cached, RW: TCM, fast on-chip memory
+                         holding the boot code copied to 0xdffc4900
+  0xe0000000-0xe7ffffff  normal, cached, read-only: ROM, firmware code
+                         and the MMU tables
+  0xe8000000-            strongly ordered or read-only: other flash and
+                         boot areas
+
+The MMU tables are in ROM (TTBR1 0xe0000000, TTBR0 0xe0004800 for core
+0 and 0xe0004880 for core 1), and the first MB uses an L2 table in ROM
+(0xe0004400), so the firmware fixes this layout. Hence MINRAMADDR =
+0x1000 and MAXRAMADDR = 0x3fffffff.
+
+MINRAMADDR keeps the memory browser and the memory dump from reading
+the first page.

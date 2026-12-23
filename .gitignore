@@ -1,0 +1,53 @@
+# CHDK build outputs
+
+# local build settings
+/localbuildconf.inc
+
+# Claude Code bookkeeping, created in every folder it edits
+.cc-writes/
+
+# object files, libraries, linked binaries, modules
+*.o
+*.a
+*.elf
+*.elf.syms
+*.flt
+*.dump
+*.bin
+
+# packaged firmware and build output directory
+/bin/
+
+# Canon firmware dumps (never commit)
+PRIMARY.BIN
+
+# generated during the build
+/revision.inc
+/CHDK/DATA/logo.dat
+/CHDK/LUALIB/GEN/*.lua
+/lib/font/font_8x16_uni_packed.h
+/lib/lang/lang_str.h
+/modules/exportlist.inc
+/modules/module_exportlist.h
+/modules/module_hashlist.c
+/platform/m100/sub/100a/bin_compat.h
+/platform/m6/sub/101a/bin_compat.h
+
+# host tools built from tools/
+/tools/capdis
+/tools/code_gen
+/tools/code_gen2
+/tools/dancingbits
+/tools/elf2flt/elf2flt
+/tools/elf2flt/fltdump
+/tools/packfi2/fi2enc
+/tools/finsig_dryos
+/tools/finsig_thumb2
+/tools/finsig_vxworks
+/tools/font_8x16_pack
+/tools/gen_conf_lua
+/tools/gensig_dryos
+/tools/gensig_vxworks
+/tools/makeexport
+/tools/makelang
+/tools/pakwif
