@@ -1,6 +1,6 @@
 # License: GPL
 #
-# Copyright 2020-2021 reyalp (at) gmail.com
+# Copyright 2020-2025 reyalp (at) gmail.com
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -23,6 +23,7 @@ import chdklib.logutil
 from chdklib.logutil import infomsg, warn
 from chdklib.defines_loader import PropsetData
 from chdklib.leventutil import LeventData
+from chdklib.analyzeutil import get_calls_to
 
 from chdklib.regsanalyzer import RegsAnalyzer
 
@@ -46,6 +47,7 @@ class CallDescriber(object):
     def __init__(self, funcdesc):
         self.ra = RegsAnalyzer(currentProgram, monitor)
         self.funcdesc = funcdesc
+        self.match_count = 0
 
     def describe_call(self,addr,fname):
         # TODO could pick up func name from Ghidra by getting target of b/bl at addr
@@ -57,9 +59,11 @@ class CallDescriber(object):
         regs = self.ra.getRegs(reg_ids,addr)
         if not regs:
             # worth printing since user can potentially fix (may want to supress though)
+            # should be rare with UndefinedFunction logic added 2025/05/28
             infomsg(0,'%s %s Call not in function?\n'%(addr,fname))
             return
 
+        self.match_count += 1
         results = CallDesc(addr, fname)
         for r in reg_ids:
             results.args.append(self.describe_reg(regs[r],fdesc[r],r,addr))
@@ -67,14 +71,23 @@ class CallDescriber(object):
         return results
 
     def describe_calls_to(self,fname):
-        faddr = getSymbol(fname,None).getAddress()
+        sym = getSymbol(fname,None)
+        if sym is None:
+            infomsg(0,'symbol %s not found, skipping\n'%(fname))
+            return
+
+        faddr = sym.getAddress()
         if faddr is None:
             infomsg(0,'%s not found, skipping\n'%(fname))
             return
-        for ref in getReferencesTo(faddr):
-            if not ref.getReferenceType().isCall():
-                continue
-            addr = ref.getFromAddress()
+
+        fn = getFunctionAt(faddr)
+        if fn is None:
+            infomsg(0,'%s not a function, skipping\n'%(fname))
+            return
+
+
+        for addr in get_calls_to(fn):
             desc = self.describe_call(addr,fname)
             if desc is None:
                 continue

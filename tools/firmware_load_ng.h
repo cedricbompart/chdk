@@ -22,15 +22,28 @@
 
 #define ADR_IS_ALIGN4(x) (((x)&0x3)==0)
 
-// address regions
+// address range (main or copied region) types
 #define ADR_RANGE_INVALID   0
 #define ADR_RANGE_ROM       1
-#define ADR_RANGE_RAM_CODE  2
+#define ADR_RANGE_RAM_CODE  2 // any copied code
 #define ADR_RANGE_INIT_DATA 3
 
+// address range flags
 #define ADR_RANGE_FL_NONE   0
 #define ADR_RANGE_FL_TCM    1 // TCM
 #define ADR_RANGE_FL_EVEC   2 // exception vector
+
+// match bits for adr_range_find_next
+#define ADR_RANGE_M_ROM         0x01 // whole ROM, including source of copied
+#define ADR_RANGE_M_RAM_CODE    0x02 // only main RAM
+#define ADR_RANGE_M_TCM_CODE    0x04
+#define ADR_RANGE_M_EVEC        0x08
+#define ADR_RANGE_M_RAM_DATA    0x10
+
+// match bits find_next_str_bytes_code and possibly others
+#define SEARCH_F_ROM_CODE   0x01
+#define SEARCH_F_RAM_CODE   0x02
+#define SEARCH_F_TCM_CODE   0x04
 
 // Stores a range of valid data in the firmware dump (used to skip over empty blocks)
 typedef struct bufrange {
@@ -119,7 +132,7 @@ typedef struct {
 
     // address ranges for ROM and copied data
     int             adr_range_count;
-    adr_range_t     adr_ranges[FW_MAX_ADR_RANGES];
+    adr_range_t     adr_ranges[FW_MAX_ADR_RANGES+1]; // +1 to for terminator with type == ADR_RANGE_INVALID
 
     // convenience values to optimize code searching
     uint32_t        rom_code_search_min_adr; // minimum ROM address for normal code searches (i.e. firmware start)
@@ -141,8 +154,21 @@ uint8_t* adr2ptr(firmware *fw, uint32_t adr);
 // as above, but include initialized data area (NOTE may change on camera at runtime!)
 uint8_t* adr2ptr_with_data(firmware *fw, uint32_t adr);
 
+// return ROM address of address that may be in a remapped adr_range
+uint32_t adr2romadr(firmware *fw, uint32_t adr);
+
+// return the possibly copied address of a ROM address in the source area, or 0 if out of range
+// ROM addresses are returned as-is
+uint32_t romadr2adr(firmware *fw, uint32_t adr);
+
 // return constant string describing type
 const char* adr_range_type_str(int type);
+
+// return whether the range matches the give ADR_RANGE_M bits
+int adr_range_match(adr_range_t *r, uint32_t range_match);
+
+// return next address range matching critera, starting from rng, or first if null
+adr_range_t *adr_range_find_next(firmware *fw, adr_range_t *start, uint32_t range_match);
 
 // return constant string describing type + flags
 const char* adr_range_desc_str(adr_range_t *r);
@@ -153,6 +179,9 @@ uint32_t ptr2adr(firmware *fw, uint8_t *ptr);
 
 // return address range struct for adr, or NULL if not in known range
 adr_range_t *adr_get_range(firmware *fw, uint32_t adr);
+
+// round adr to fall within adr_range with 4 byte alignment
+uint32_t adr_range_clamp_adr_align4(adr_range_t *r, uint32_t adr);
 
 // return what kind of range adr is in
 int adr_get_range_type(firmware *fw, uint32_t adr);
@@ -189,7 +218,10 @@ int find_bytes_all(firmware *fw, const void *bytes, size_t len, uint32_t adr, ui
 // NOTE only handles ROM addresses
 uint32_t find_next_str_bytes(firmware *fw, const char *str, uint32_t adr);
 
-// as above, but ending within range of LDR pc or ADR from main fw code
+// as above, but byte sequence ending within range of LDR pc or ADR from main fw code
+uint32_t find_next_bytes_main_fw(firmware *fw, const void *bytes, size_t len, uint32_t adr);
+
+// as above, but string
 uint32_t find_next_str_bytes_main_fw(firmware *fw, const char *str, uint32_t adr);
 
 // as find_next_str_bytes, but without terminating null
@@ -201,6 +233,21 @@ uint32_t find_str_bytes_main_fw(firmware *fw, const char *str);
 
 // as find_next_str_bytes, first match
 uint32_t find_str_bytes(firmware *fw, const char *str);
+
+// find a byte sequence within adr_range containing start adr
+uint32_t find_next_bytes_adr_range(firmware *fw, const void *bytes, size_t len, uint32_t adr);
+
+// find a byte sequence within the specified adr ranges, using ADR_RANGE_M_* defines
+// if adr is 0, start with first matching range
+uint32_t find_next_bytes_adr_ranges(firmware *fw, const void *bytes, size_t len, uint32_t range_match, uint32_t adr);
+
+// find a byte sequence in possibly code ranges defined by SEARCH_F_* bits in search_ranges
+// if adr is 0, start with first matching range
+uint32_t find_next_bytes_code(firmware *fw, const void *bytes, size_t len, uint32_t search_ranges, uint32_t adr);
+
+// find a string in possibly code ranges defined by SEARCH_F_* bits in search_ranges
+// if adr is 0, start with first matching range
+uint32_t find_next_str_bytes_code(firmware *fw, const char *str, uint32_t search_ranges, uint32_t adr);
 
 int isASCIIstring(firmware *fw, uint32_t adr);
 
@@ -528,7 +575,7 @@ functions with return values that can be completely determined
 from disassembly
 uses fw->is
 */
-// constants below may  as flags on input, and as return valaue
+// constants below may  as flags on input, and as return value
 // no simple function found
 #define MATCH_SIMPLE_FUNC_NONE    0x0
 // immediately returns, with no value
@@ -638,7 +685,7 @@ int insn_match_any(cs_insn *insn,const insn_match_t *match);
 // iterate is until current instruction matches any of the provided matches or until limit reached
 int insn_match_find_next(firmware *fw, iter_state_t *is, int max_insns, const insn_match_t *match);
 
-// iterate is until current has matched any of the provided matches N times or until max_insns reached
+// iterate is until current instruction has matched any of the provided matches N times or max_insns reached
 int insn_match_find_nth(firmware *fw, iter_state_t *is, int max_insns, int num_to_match, const insn_match_t *match);
 
 // iterate as long as sequence of instructions matches sequence defined in match
@@ -646,6 +693,13 @@ int insn_match_seq(firmware *fw, iter_state_t *is, const insn_match_t *match);
 
 // find next matching sequence starting within max_insns
 int insn_match_find_next_seq(firmware *fw, iter_state_t *is, int max_insns, const insn_match_t *match);
+
+/*
+backtrack through history finding the Nth instruction matching any of the provided matches
+affects fw->is, does not affect is_init
+max_insns excludes current instruction, so 1 means the previous instruction
+*/
+int insn_match_find_hist_nth(firmware *fw, iter_state_t *is_init, int max_insns, int num_to_match, const insn_match_t *match);
 
 #define FIND_CONST_REF_MATCH_ANY 0
 #define FIND_CONST_REF_MATCH_SEQ 1

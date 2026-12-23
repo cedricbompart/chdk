@@ -758,7 +758,7 @@ asm volatile (
             "loc_e0374f16:\n"
             "    mov     r1, r6\n"
             "    mov     r0, r5\n"
-            "    bl      sub_e03747f4\n"
+            "    bl      sub_e03747f4\n" // init_sd_io_funcs
             "    ldr     r0, [r4, #0x38]\n"
             "    bl      sub_e0375442\n"
             "    cbnz    r0, loc_e0374f2a\n"

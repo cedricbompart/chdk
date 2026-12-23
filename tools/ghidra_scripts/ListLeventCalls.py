@@ -8,10 +8,11 @@
 #@category CHDK
 #@author reyalp
 #@menupath Tools.CHDK.List Levent Calls
+#@runtime Jython
 
 # License: GPL
 #
-# Copyright 2021 reyalp (at) gmail.com
+# Copyright 2021-2025 reyalp (at) gmail.com
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -41,12 +42,12 @@ def list_levent_calls():
     event_ids = []
     do_all = False
 
-    for s in re.split('[ ,]+',instr):
+    for s in re.split(r'[ ,]+',instr):
         if s == '*':
             do_all = True
-        elif re.match('0x[0-9a-f]+$',s,re.I):
+        elif re.match(r'0x[0-9a-f]+$',s,re.I):
             event_ids.append(int(s,16))
-        elif re.match('[0-9]+$',s):
+        elif re.match(r'[0-9]+$',s):
             event_ids.append(int(s,10))
         else:
             event_id = cd.ld.by_name.get(s)

@@ -272,7 +272,7 @@ NHSTUB(UnlockMainPower                        ,0xe04d0593) //  0
 //NHSTUB(UnsetZoomForMovie                    ,0x00000000) //  0            == 0x00000000
 NHSTUB(VbattGet                               ,0xe04912e5) //  0
 NHSTUB(Write                                  ,0xe0373e3d) //  0
-//NHSTUB(WriteSDCard                          ,0xe051e963) //  0            == 0xe051e963
+NHSTUB(WriteSDCard                            ,0xe051e963) //  0
 NHSTUB(_log                                   ,0xdffcd8c5) //  0
 NHSTUB(_log10                                 ,0xdffcdc39) //  0
 NHSTUB(_pow                                   ,0xdffcdd31) //  0

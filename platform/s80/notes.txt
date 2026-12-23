@@ -22,6 +22,7 @@ Issues:
 
 - To start in play mode, press and hold the play [>] button until the camera starts
 - CHDK PTP is restricted to play mode, mode switch doesn't work
+- Firm Update loading may not work, use bootable SD card method if it doesn't
 
 Developer notes
 

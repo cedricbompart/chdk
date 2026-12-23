@@ -60,7 +60,7 @@
     -75055, 1000000,  440444, 1000000,  11367, 1000000, \
      -5801, 1000000,   71589, 1000000, 118914, 1000000
 
-    #define cam_CalibrationIlluminant1          17
+    #define cam_CalibrationIlluminant1          1
 
     #define CAM_JPEG_WIDTH                      4000
     #define CAM_JPEG_HEIGHT                     3000

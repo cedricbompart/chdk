@@ -13,7 +13,6 @@ NHSTUB(TurnOnBackLight                        ,NULL_SUB)
 //NHSTUB(mkdir                                  ,NULL_SUB)
 //NHSTUB(realloc                                ,NULL_SUB)
 NHSTUB(reboot_fw_update                       ,0xe0526843)  // Does not work !!! Asserts if try to load PS.FI2 file.
-NHSTUB(WriteSDCard                            ,0xe051e963)
 
 NHSTUB(VTMLock                                ,0xe03780bf)  // OK
 NHSTUB(VTMUnlock                              ,0xe03781d7)  // ??? VTMUnlock string not in FW

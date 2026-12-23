@@ -27,22 +27,15 @@ ENDFUNC
 // to remote + nr hook
 FUNC ref=0
 ASM
-FW 64
-PATCHSUB
-FW 17
-PATCHSUB ref=0
-FW $
-ENDASM
-ENDFUNC
-
-FUNC ref=0
-ASM
-FW 20
+FW 47
 >>>
-"    BL      wait_until_remote_button_is_released\n" // added
 "    BL      capt_seq_hook_set_nr\n"                 // added
+"    BL      wait_until_remote_button_is_released\n" // added
 <<<
 ->FW
+// earlier branches want the return at the end
+SKIP 36
+FW $
 ENDASM
 ENDFUNC
 
@@ -71,6 +64,76 @@ FUNC ref=0
 ASM
 FW 16
 PATCHSUB name=apex2us
+->FW
+ENDASM
+ENDFUNC
+
+ENDFILE
+
+//-------------------------- FILEWRITE.C ----------------------------------------------------------
+
+FILE filewrite.c
+
+>>> file=../filewrite_hdr.c
+
+FUNC sig=task_FileWrite name=filewritetask
+ASM
+FW 42
+PATCHSUB name=fwt_close
+FW 9
+PATCHSUB ref=0
+FW
+PATCHSUB ref=1
+FW
+PATCHSUB ref=2
+FW $
+ENDASM
+ENDFUNC
+
+FUNC ref=0
+ASM
+FW 18
+>>>
+//hook start
+"    STMFD   SP!, {R2-R12,LR} \n"
+"    MOV     R0, R4 \n"
+"    BL      filewrite_main_hook \n"
+"    LDMFD   SP!, {R2-R12,LR} \n"
+//hook end
+<<<
+FW 4
+PATCHSUB name=fwt_open
+FW 28
+PATCHSUB name=fwt_open
+->FW
+ENDASM
+ENDFUNC
+
+FUNC ref=1
+ASM
+FW 32
+PATCHSUB name=fwt_write
+FW 18
+->FW
+ENDASM
+ENDFUNC
+
+FUNC ref=2
+ASM
+FW 11
+>>>
+//mod start
+"    LDR R3, =current_write_ignored\n"
+"    LDR R3, [R3]\n"
+"    CMP R3, #0\n"
+"    BNE loc_D\n" // jump over the next block
+//mod end
+<<<
+FW 2
+>>>
+"loc_D:\n"
+<<<
+PATCHSUB name=fwt_close
 ->FW
 ENDASM
 ENDFUNC

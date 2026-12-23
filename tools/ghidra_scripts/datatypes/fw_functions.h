@@ -91,7 +91,8 @@ __stdcall int SetEventFlag(int flag, int what);
 __stdcall int CheckAnyEventFlag(int flag, int mask, int *res);
 __stdcall int GetEventFlagValue(int flag, int *res);
 
-__stdcall int ReceiveMessageQueue(int msgq, int *dst, int unk1 /* probably timeout */);
+__stdcall int ReceiveMessageQueue(int msgq, int *dst, int timeout);
+__stdcall int ReceiveMessageQueueStrictly(int msgq, int *dst, int timeout, const char *filename, int line);
 
 /* Canon stuff with nonoriginal naming */
 __stdcall int GetParameterData(int id, void *buf, int size);
@@ -268,6 +269,9 @@ __stdcall unsigned int GetDrive_ClusterSize(int drive);
 __stdcall unsigned int GetDrive_TotalClusters(int drive);
 __stdcall unsigned int GetDrive_FreeClusters(int drive);
 __stdcall int WriteSDCard(unsigned int drive, unsigned int start_sect, unsigned int num_sect, void *buf);
+__stdcall int ReadSDCard(unsigned int drive, unsigned int start_sect, unsigned int num_sect, void *buf);
+__stdcall int InitSDCard(unsigned int drive);
+__stdcall unsigned int GetSDCardTotalSect(unsigned int drive);
 
 __stdcall void UnsetZoomForMovie(void);
 __stdcall void TurnOffMic(void);
@@ -412,6 +416,7 @@ __stdcall int GetSemaphoreValue(int sem, int *p);
 __stdcall int ClearEventFlag(int flag, int what);
 __stdcall int TryTakeSemaphore(int sem);
 __stdcall int WaitForAnyEventFlag(int flag, int what, int timeout);
+__stdcall int WaitForAnyEventFlagStrictly(int flag, int what, int timeout, const char *file, int line);
 __stdcall int ExportToEventProcedure_FW(const char *name, int (*func)());
 #ifdef CAM_DRYOS_REL
 // vx cams may identify 2 arg version as RegisterEventProcedure
@@ -428,6 +433,7 @@ __stdcall int CreateTask_low(int (*entry)(),int parm, int unk1, int stack_size, 
 __stdcall int DeleteEventFlag(int flag);
 __stdcall int CheckAllEventFlag(int flag, int mask, int *res);
 __stdcall int WaitForAllEventFlag(int flag, int what, int timeout);
+__stdcall int WaitForAllEventFlagStrictly(int flag, int what, int timeout, const char *file, int line);
 __stdcall int RegisterInterruptHandler(const char *name, int int_num, int (*int_handler)(),int int_param);
 __stdcall int UnregisterInterruptHandler(int int_num);
 __stdcall int CreateMessageQueue(const char *name/*?*/, int unk/*size? Flags?*/);
@@ -569,4 +575,63 @@ __stdcall int GetTimeFromRTC_FW(void);
 __stdcall int IsInvalidTime(int time);
 __stdcall void PauseTimeOfSystem(void);
 __stdcall void ResumeTimeOfSystem(void);
+
+/*
+low level SD functions
+
+sd_id is an integer which identifies SD slot/bus, used as an index
+into various arrays. Probably always 0 for SD card on powershots
+but SDIO wireless interfaces may also use the same functions
+On Digic 7, wireless appears to be connected SDIO on the "Lime" processor
+
+speed_id is an enum specifying pre-defined speed settings
+range 0-19 on Digic 6, 0-13 on Digic 7
+*/
+__stdcall int SD_ChgClkSpd(unsigned sd_id, unsigned speed_id);
+__stdcall int SD_GetTtlSect(unsigned sd_id, unsigned *ttlsect);
+__stdcall int SD_take_sem(unsigned sd_id);
+__stdcall int SD_give_sem(unsigned sd_id);
+__stdcall int SD_debug_log(int unk, const char *fmt,...);
+__stdcall int SD_error_log(int unk, const char *fmt,...);
+__stdcall int sddomChangeClockSpeed(unsigned sd_id, unsigned speed_id);
+__stdcall int SD_GetSpd(unsigned sd_id, unsigned *acc_mode, unsigned *speed_id);
+__stdcall int SD_speed_id(unsigned sd_id, unsigned *speed_id);
+__stdcall int SetSDClkFrequency(unsigned sd_id, unsigned speed_id);
+__stdcall int SD_CMD55_SendAppCommand(unsigned sd_id, unsigned rca);
+__stdcall void SD_cmd_setup(unsigned sd_id, unsigned cmd, unsigned param);
+__stdcall void SD_cmd_setup_resp48b(unsigned sd_id);
+__stdcall void SD_cmd_send(unsigned sd_id,unsigned unk);
+__stdcall int sdconWaitInterrupt(unsigned sd_id, unsigned timeout);
+__stdcall int SD_HWInit(unsigned sd_id);
+__stdcall unsigned EnableSDCONHClk(unsigned sd_id);  // name from 200D, required before sending CMDnn
+__stdcall unsigned EnableSDClk(unsigned sd_id); // name from 200D, required before sending CMDnn
+__stdcall void DisableSDClk(unsigned sd_id);
+__stdcall void DisableSDCONHClk(unsigned sd_id);
+// sets clock related MMIO. On digic 6 2nd arg is address like d2090608 for sd_id == 0
+__stdcall void SD_set_clk_reg(unsigned sd_id,unsigned base_addr,unsigned val);
+__stdcall unsigned SD_get_clk_reg(unsigned sd_id,unsigned base_addr);
+// sets SD MMIOs for commands etc. On digic 6 2nd param for these is an offset added to 0xc8000000
+__stdcall void SD_set_ctrl_reg(unsigned sd_id,unsigned offset,unsigned val);
+// sets *reg = *reg & mask | val, wth interrupts disabled
+__stdcall void SD_set_ctrl_reg_bits(unsigned sd_id,unsigned offset,unsigned mask,unsigned val);
+__stdcall unsigned SD_get_ctrl_reg(unsigned sd_id,unsigned offset);
+// sd_id is unused except for error message
+// usec seems to be an int since microwait checks for negative
+__stdcall void SdcommonMicroWait(unsigned sd_id,int usec);
+__stdcall int microwait(int usec);
+// unk is 0 from ReadSDCard, 1 from other caller used in InitFileModules
+// next 2 return 1 on success
+__stdcall int SD_CrdRd(unsigned sd_id, void *buf, unsigned start_sect, unsigned num_sect, int unk);
+__stdcall int SD_CrdWr(unsigned sd_id, void *buf, unsigned start_sect, unsigned num_sect, int unk);
+// start_addr is from sddomGetStartCardAddress, modifying start_sect
+// next 4 return 0 on success
+__stdcall int sddomCARDChainingRead(unsigned sd_id, void *buf, unsigned start_addr, unsigned num_sect, int unk);
+__stdcall int sddomCARDDmaRead(unsigned sd_id, void *buf, unsigned start_addr, unsigned num_sect, int unk);
+__stdcall int sddomCARDChainingWrite(unsigned sd_id, void *buf, unsigned start_addr, unsigned num_sect, int unk);
+__stdcall int sddomCARDDmaWrite(unsigned sd_id, void *buf, unsigned start_addr, unsigned num_sect, int unk);
+// next 2 return 1 on success
+__stdcall int SD_CMD18_ReadMultiBlock(unsigned sd_id, unsigned start_addr, unsigned num_sect, void *buf);
+__stdcall int sdcmdDmaRead(unsigned sd_id, unsigned cmd, unsigned param, unsigned num_block, void *buf);
+__stdcall void SD_setup_dma_read(unsigned sd_id, void *buf, unsigned nbytes);
+
 #endif // FW_FUNCTIONS_H

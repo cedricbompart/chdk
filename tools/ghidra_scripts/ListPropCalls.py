@@ -9,10 +9,11 @@
 #@category CHDK
 #@author reyalp
 #@menupath Tools.CHDK.List Prop Calls
+#@runtime Jython
 
 # License: GPL
 #
-# Copyright 2020 reyalp (at) gmail.com
+# Copyright 2020-2025 reyalp (at) gmail.com
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -43,15 +44,15 @@ def list_prop_calls():
     prop_ids = []
     do_all = False
 
-    for s in re.split('[ ,]+',instr):
+    for s in re.split(r'[ ,]+',instr):
         if s == '*':
             do_all = True
-        elif re.match('0x[0-9a-f]+$',s,re.I):
+        elif re.match(r'0x[0-9a-f]+$',s,re.I):
             prop_ids.append(int(s,16))
-        elif re.match('[0-9]+$',s):
+        elif re.match(r'[0-9]+$',s):
             prop_ids.append(int(s,10))
         else:
-            if re.match('^PROPCASE_',s):
+            if re.match(r'^PROPCASE_',s):
                 prop_name = s
             else:
                 prop_name = 'PROPCASE_' + s

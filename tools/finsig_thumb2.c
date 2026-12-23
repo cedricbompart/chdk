@@ -15,8 +15,11 @@
 #include "ptp_op_names.h"
 
 // arbitrary standardized constant for search "near" a string ref etc
-// could base on ADR etc reach
+// almost all fall in this range
 #define SEARCH_NEAR_REF_RANGE 1024
+// adr range is up to 4096 (without shifts), pad slightly for alignment rounding
+// and to allow disassembly to find correct alignment
+#define SEARCH_NEAR_REF_RANGE_FULL 4112
 
 #define SIG_NEAR_OFFSET_MASK    0x00FF
 #define SIG_NEAR_COUNT_MASK     0xFF00
@@ -24,17 +27,47 @@
 #define SIG_NEAR_REV            0x10000
 #define SIG_NEAR_INDIRECT       0x20000
 #define SIG_NEAR_JMP_SUB        0x40000
+// extended search range, supported by
+//  sig_match_near_str / users of find_call_near_str
+//  sig_match_str_arg_call / users of find_str_arg_call
+//  sig_match_func_using_str
+#define SIG_NEAR_FULL_RANGE     0x080000
+// substring match
+#define SIG_NEAR_SUBSTR         0x100000
 #define SIG_NEAR_AFTER(max_insns,n) (((max_insns)&SIG_NEAR_OFFSET_MASK) \
                                 | (((n)<<SIG_NEAR_COUNT_SHIFT)&SIG_NEAR_COUNT_MASK))
 #define SIG_NEAR_BEFORE(max_insns,n) (SIG_NEAR_AFTER(max_insns,n)|SIG_NEAR_REV)
+#define SIG_NEAR_GET_OFFSET(param) ((param)&SIG_NEAR_OFFSET_MASK)
+#define SIG_NEAR_GET_COUNT(param) (((param)&SIG_NEAR_COUNT_MASK)>>SIG_NEAR_COUNT_SHIFT)
+#define SIG_NEAR_GET_RANGE(param) ((param)&SIG_NEAR_FULL_RANGE?SEARCH_NEAR_REF_RANGE_FULL:SEARCH_NEAR_REF_RANGE)
 
+// generic param bits for specifying which memory regions to search
+// currently supported by
+//  sig_match_near_str / users of find_call_near_str (but not indirect)
+//  sig_match_str_arg_call / users of find_str_arg_call
+//  sig_match_func_using_str
+#define SIG_SEARCH_SHIFT 24
+#define SIG_SEARCH_ROM (SEARCH_F_ROM_CODE << SIG_SEARCH_SHIFT) // search string in romcode (default if no others specified)
+#define SIG_SEARCH_RAM (SEARCH_F_RAM_CODE << SIG_SEARCH_SHIFT) // search string in ramcode
+#define SIG_SEARCH_TCM (SEARCH_F_TCM_CODE << SIG_SEARCH_SHIFT) // search string in ramcode
+#define SIG_SEARCH_MASK (0x7 << SIG_SEARCH_SHIFT)
+// convert SIG_SEARCH bits to SEARCH_F bits, default to main ROM if not set
+#define SIG_SEARCH_GET_F(param) (((param) & SIG_SEARCH_MASK)?(((param) & SIG_SEARCH_MASK)>> SIG_SEARCH_SHIFT):SEARCH_F_ROM_CODE)
+
+// param macros for sig_match_str_arg_call / users of find_str_arg_call
 #define SIG_STRCALL_ARG_MASK    0x3
 #define SIG_STRCALL_ARG(arg_num) (arg_num)
-#define SIG_STRCALL_TYPE_MASK  0xc
-#define SIG_STRCALL_TYPE_SHIFT 2
-#define SIG_STRCALL_CALL_IMM   0
-#define SIG_STRCALL_JMP_REG    4
-#define SIG_STRCALL_CALL_REG   8
+// TODO these should be a bitmask of call/jmp, imm/reg
+#define SIG_STRCALL_TYPE_SHIFT  2
+#define SIG_STRCALL_TYPE_MASK   (0x7 << SIG_STRCALL_TYPE_SHIFT)
+#define SIG_STRCALL_CALL_IMM        (0 << SIG_STRCALL_TYPE_SHIFT)
+#define SIG_STRCALL_JMP_IMM         (1 << SIG_STRCALL_TYPE_SHIFT)
+#define SIG_STRCALL_CALL_JMP_IMM    (2 << SIG_STRCALL_TYPE_SHIFT)
+#define SIG_STRCALL_JMP_REG         (4 << SIG_STRCALL_TYPE_SHIFT)
+#define SIG_STRCALL_CALL_REG        (5 << SIG_STRCALL_TYPE_SHIFT)
+
+#define SIG_STRCALL_GET_TYPE(param) ((param) & SIG_STRCALL_TYPE_MASK)
+#define SIG_STRCALL_GET_REG(param) (ARM_REG_R0 + ((param) & SIG_STRCALL_ARG_MASK))
 
 /* copied from finsig_dryos.c */
 char    out_buf[32*1024] = "";
@@ -236,6 +269,8 @@ sig_entry_t  sig_names[MAX_SIG_ENTRY] =
     { "Write" },
     { "WriteSDCard" },
     { "ReadSDCard", OPTIONAL|UNUSED },
+    { "InitSDCard", OPTIONAL|UNUSED },
+    { "GetSDCardTotalSect", OPTIONAL|UNUSED },
 
     { "_log" },
     { "_log10" },
@@ -546,6 +581,43 @@ sig_entry_t  sig_names[MAX_SIG_ENTRY] =
     { "GetEFLensFocusPositionWithLensCom", OPTIONAL|UNUSED },
 
     { "init_sd_io_funcs", OPTIONAL|UNUSED }, // helper for WriteSDCard
+    { "SD_ChgClkSpd", OPTIONAL|UNUSED }, // SD clock control
+    { "sddomChangeClockSpeed", OPTIONAL|UNUSED }, // lower level SD clock control
+    { "SD_GetTtlSect", OPTIONAL|UNUSED }, // Helper, total sectors from SD card, probably
+    { "SD_take_sem", OPTIONAL|UNUSED }, // function that takes sem associated with low level SD control
+    { "SD_give_sem", OPTIONAL|UNUSED }, // function that gives sem associated with low level SD control
+    { "SD_debug_log", OPTIONAL|UNUSED },// debug logging function often used by SD code
+    { "SD_error_log", OPTIONAL|UNUSED },// debug logging function often used by SD code for error conditions
+    { "SD_GetSpd", OPTIONAL|UNUSED },// gets SD speed id enum and another value
+    { "SD_get_speed_id", OPTIONAL|UNUSED },// gets SD speed id
+    { "SetSDClkFrequency", OPTIONAL|UNUSED },// sets MMIOs based on speed id
+    { "SD_CMD55_SendAppCommand", OPTIONAL|UNUSED },// sends CMD55
+    { "SD_cmd_setup", OPTIONAL|UNUSED },// set command and parameter MMIO
+    { "SD_cmd_setup_resp48b", OPTIONAL|UNUSED },// set response size to 48 bits and some unknown flags 0x2701
+    { "SD_cmd_send", OPTIONAL|UNUSED },// probably triggers actual sending of SD command
+    { "sdconWaitInterrupt", OPTIONAL|UNUSED },
+    { "SD_HWInit", OPTIONAL|UNUSED }, // helper for enable/disable
+    { "EnableSDCONHClk", OPTIONAL|UNUSED }, // name from 200D, required before sending CMDnn
+    { "EnableSDClk", OPTIONAL|UNUSED }, // name from 200D, required before sending CMDnn
+    { "DisableSDClk", OPTIONAL|UNUSED }, // paired with above
+    { "DisableSDCONHClk", OPTIONAL|UNUSED }, // paired with above
+    { "SD_set_clk_reg", OPTIONAL|UNUSED }, // sets clock related MMIO
+    { "SD_get_clk_reg", OPTIONAL|UNUSED },
+    { "SD_CMD6_SwitchFunction", OPTIONAL|UNUSED },
+    { "SD_set_ctrl_reg", OPTIONAL|UNUSED }, // set sd controller register for commanding etc
+    { "SD_set_ctrl_reg_bits", OPTIONAL|UNUSED }, // set bits with mask
+    { "SD_get_ctrl_reg", OPTIONAL|UNUSED },
+    { "SdcommonMicroWait", OPTIONAL|UNUSED }, // SD api microsecond resolution wait
+    { "microwait", OPTIONAL|UNUSED }, // generic microsecond resolution wait
+    { "SD_CrdRd", OPTIONAL|UNUSED },
+    { "SD_CrdWr", OPTIONAL|UNUSED },
+    { "sddomCARDChainingRead", OPTIONAL|UNUSED },
+    { "sddomCARDDmaRead", OPTIONAL|UNUSED },
+    { "sddomCARDChainingWrite", OPTIONAL|UNUSED },
+    { "sddomCARDDmaWrite", OPTIONAL|UNUSED },
+    { "SD_CMD18_ReadMultiBlock", OPTIONAL|UNUSED },
+    { "sdcmdDmaRead", OPTIONAL|UNUSED }, // generic func for command that receives data
+    { "SD_setup_dma_read", OPTIONAL|UNUSED }, // set size, address of receive DMA
 
     {0,0,0},
 };
@@ -2203,7 +2275,7 @@ int sig_match_readfastdir(firmware *fw, iter_state_t *is, sig_rule_t *rule)
         {MATCH_INS(CBZ, 2), {MATCH_OP_REG(R0), MATCH_OP_IMM_ANY}},
         {ARM_INS_ENDING}
     };
-    int max_insns=rule->param&SIG_NEAR_OFFSET_MASK;
+    int max_insns = SIG_NEAR_GET_OFFSET(rule->param);
     disasm_iter_init(fw,is,(ADR_ALIGN4(str_adr) - SEARCH_NEAR_REF_RANGE) | fw->thumb_default); // reset to a bit before where the string was found
     while(fw_search_insn(fw,is,search_disasm_const_ref,str_adr,NULL,str_adr+SEARCH_NEAR_REF_RANGE)) {
         uint32_t ref_adr = iter_state_adr(is);
@@ -4882,26 +4954,51 @@ int sig_match_init_sd_io_funcs(firmware *fw, iter_state_t *is, sig_rule_t *rule)
     return save_sig_with_j(fw,rule->name,get_branch_call_insn_target(fw,is));
 }
 
+#define SIG_SD_IO_FUNC_OFF_MASK 0xff
+#define SIG_SD_IO_FUNC_OFF(param) ((param)&SIG_SD_IO_FUNC_OFF_MASK)
+#define SIG_SD_IO_FUNC_STR   0x10000
+// strd, first reg
+#define SIG_SD_IO_FUNC_STRD1 0x20000
+
+
 int sig_match_sd_io_func(firmware *fw, iter_state_t *is, sig_rule_t *rule)
 {
+    uint32_t offset = SIG_SD_IO_FUNC_OFF(rule->param);
     if(!init_disasm_sig_ref(fw,is,rule)) {
         return 0;
     }
+    uint32_t sadr = is->adr;
     const insn_match_t write_fn_str_match[]={
-        {MATCH_INS(STR,     2), {MATCH_OP_REG_ANY,  MATCH_OP_MEM(INVALID,INVALID,rule->param)}},
+        {MATCH_INS(STR,     2), {MATCH_OP_REG_ANY,  MATCH_OP_MEM(INVALID,INVALID,offset)}},
         {ARM_INS_ENDING}
     };
+    const insn_match_t write_fn_strd_match[]={
+        {MATCH_INS(STRD,     3), {MATCH_OP_REG_ANY, MATCH_OP_REG_ANY, MATCH_OP_MEM(INVALID,INVALID,offset)}},
+        {ARM_INS_ENDING}
+    };
+    arm_reg fn_reg = ARM_REG_INVALID;
     // search for store to function offset
-    if(!insn_match_find_next(fw,is,46,write_fn_str_match)) {
-        printf("sig_match_sd_io_func: %s no match STR 0x%"PRIx64"\n",rule->name,is->insn->address);
+    if(rule->param & SIG_SD_IO_FUNC_STR) {
+        if(insn_match_find_next(fw,is,46,write_fn_str_match)) {
+            fn_reg = (arm_reg)is->insn->detail->arm.operands[0].reg;
+        }
+    }
+    if(fn_reg == ARM_REG_INVALID && rule->param & SIG_SD_IO_FUNC_STRD1) {
+        disasm_iter_init(fw,is,sadr | fw->thumb_default);
+        if(insn_match_find_next(fw,is,46,write_fn_strd_match)) {
+            fn_reg = (arm_reg)is->insn->detail->arm.operands[0].reg;
+        }
+    }
+    if(fn_reg == ARM_REG_INVALID) {
+        printf("sig_match_sd_io_func: %s no match STR(D) 0x%x\n",rule->name,sadr);
         return 0;
     }
-    arm_reg fn_reg = (arm_reg)is->insn->detail->arm.operands[0].reg;
     // backtrack until we find ldr into reg
     int i;
     for(i=1; i<5; i++) {
         fw_disasm_iter_single(fw,adr_hist_get(&is->ah,i));
         cs_insn *insn=fw->is->insn;
+        // currently assumed to be first reg, strd could be second but isn't in known firmware
         if(insn->id != ARM_INS_LDR || (arm_reg)insn->detail->arm.operands[0].reg != fn_reg) {
             continue;
         }
@@ -5101,14 +5198,20 @@ int sig_match_rom_ptr_get(firmware *fw, iter_state_t *is, sig_rule_t *rule)
 // modifies is and potentially fw->is
 uint32_t find_call_near_str(firmware *fw, iter_state_t *is, sig_rule_t *rule)
 {
+    uint32_t search_flags = SIG_SEARCH_GET_F(rule->param);
+
+    size_t slen = (rule->param&SIG_NEAR_SUBSTR)?strlen(rule->ref_name):strlen(rule->ref_name)+1;
+
     uint32_t str_adr;
     if(rule->param & SIG_NEAR_INDIRECT) {
-        str_adr = find_str_bytes(fw,rule->ref_name); // indirect string could be in data area
+        str_adr = find_next_bytes_range(fw,rule->ref_name, slen, fw->base, 0);
     } else {
-        str_adr = find_str_bytes_main_fw(fw,rule->ref_name); // direct string must be near actual code
+        str_adr = find_next_bytes_code(fw, rule->ref_name, slen, search_flags, 0); // direct string must be near actual code
     }
     if(!str_adr) {
-        printf("find_call_near_str: %s failed to find ref %s\n",rule->name,rule->ref_name);
+        if(!(rule->flags & SIG_OPTIONAL)) {
+            printf("find_call_near_str: %s failed to find ref %s\n",rule->name,rule->ref_name);
+        }
         return 0;
     }
     uint32_t search_adr = str_adr;
@@ -5116,9 +5219,12 @@ uint32_t find_call_near_str(firmware *fw, iter_state_t *is, sig_rule_t *rule)
     // TODO only looks for first ptr
     if(rule->param & SIG_NEAR_INDIRECT) {
         // printf("find_call_near_str: %s str 0x%08x\n",rule->name,str_adr);
+        // TODO should honor search ranges
         search_adr=find_u32_adr_range(fw,str_adr,fw->rom_code_search_min_adr,fw->rom_code_search_max_adr);
         if(!search_adr) {
-            printf("find_call_near_str: %s failed to find indirect ref %s\n",rule->name,rule->ref_name);
+            if(!(rule->flags & SIG_OPTIONAL)) {
+                printf("find_call_near_str: %s failed to find indirect ref %s\n",rule->name,rule->ref_name);
+            }
             return 0;
         }
         // printf("find_call_near_str: %s indirect 0x%08x\n",rule->name,search_adr);
@@ -5130,12 +5236,22 @@ uint32_t find_call_near_str(firmware *fw, iter_state_t *is, sig_rule_t *rule)
         insn_match = match_bl_blximm;
     }
 
-    int max_insns=rule->param&SIG_NEAR_OFFSET_MASK;
-    int n=(rule->param&SIG_NEAR_COUNT_MASK)>>SIG_NEAR_COUNT_SHIFT;
-    //printf("find_call_near_str: %s max_insns %d n %d %s\n",rule->name,max_insns,n,(rule->param & SIG_NEAR_REV)?"rev":"fwd");
+    int max_insns = SIG_NEAR_GET_OFFSET(rule->param);
+    int n = SIG_NEAR_GET_COUNT(rule->param);
+    // adjust limits to avoid going out of adr range
+    adr_range_t *rng = adr_get_range(fw,search_adr);
+    if(!rng) {
+        printf("find_call_near_str: %s invalid search_adr 0x%08x\n",rule->name,search_adr);
+        return 0;
+    }
+    uint32_t range = SIG_NEAR_GET_RANGE(rule->param);
+    uint32_t search_start = adr_range_clamp_adr_align4(rng, search_adr - range);
+    uint32_t search_end = adr_range_clamp_adr_align4(rng, search_adr + range);
+
+    // printf("find_call_near_str: %s @ 0x%08x max_insns %d n %d %s\n",rule->name,search_adr,max_insns,n,(rule->param & SIG_NEAR_REV)?"rev":"fwd");
     // TODO should handle multiple instances of string
-    disasm_iter_init(fw,is,(ADR_ALIGN4(search_adr) - SEARCH_NEAR_REF_RANGE) | fw->thumb_default); // reset to a bit before where the string was found
-    while(fw_search_insn(fw,is,search_disasm_const_ref,str_adr,NULL,search_adr+SEARCH_NEAR_REF_RANGE)) {
+    disasm_iter_init(fw,is,search_start | fw->thumb_default); // reset to a bit before where the string was found
+    while(fw_search_insn(fw,is,search_disasm_const_ref,str_adr,NULL,search_end)) {
         uint32_t ref_adr = is->insn->address | is->thumb;
         // bactrack looking for preceding call
         if(rule->param & SIG_NEAR_REV) {
@@ -5156,6 +5272,7 @@ uint32_t find_call_near_str(firmware *fw, iter_state_t *is, sig_rule_t *rule)
             }
         }
         // Not found - look for previous branch to ref_adr
+        // this should be within function branch, don't use extended search range flag here
         disasm_iter_init(fw, is, (ADR_ALIGN4(ref_adr) - SEARCH_NEAR_REF_RANGE) | fw->thumb_default);
         int i;
         for (i=0; i<50; i+=1) {
@@ -5187,7 +5304,9 @@ uint32_t find_call_near_str(firmware *fw, iter_state_t *is, sig_rule_t *rule)
         disasm_iter_init(fw, is, ref_adr);
         disasm_iter(fw, is);
     }
-    printf("find_call_near_str: no match %s\n",rule->name);
+    if(!(rule->flags & SIG_OPTIONAL)) {
+        printf("find_call_near_str: no match %s\n",rule->name);
+    }
     return 0;
 }
 
@@ -5207,15 +5326,24 @@ int sig_match_near_str(firmware *fw, iter_state_t *is, sig_rule_t *rule)
 // find call that recieves string sig->ref_name in reg
 // returns address w/thumb bit set according to current state of call instruction
 // modifies is and potentially fw->is
+// arg register and call type set by SIG_STRCALL_ macros
+// NOTE types are currently exclusive, not a bitmask
+// SIG_SEARCH_* can be used to search specific code regions
+// supports SIG_NEAR_FULL_RANGE and SIG_NEAR_SUBSTR
 // does not currently handle indirect refs
 // handles multiple instances of string
 uint32_t find_str_arg_call(firmware *fw, iter_state_t *is, sig_rule_t *rule)
 {
-    arm_reg reg = ARM_REG_R0 + (rule->param & SIG_STRCALL_ARG_MASK);
-    int match_type = (rule->param & SIG_STRCALL_TYPE_MASK);
+    arm_reg reg = SIG_STRCALL_GET_REG(rule->param);
+    // TODO this should be a bitmask that builds match list
+    int match_type = SIG_STRCALL_GET_TYPE(rule->param);
     const insn_match_t *match;
     if(match_type == SIG_STRCALL_CALL_IMM) {
         match = match_bl_blximm;
+    } else if(match_type == SIG_STRCALL_JMP_IMM) {
+        match = match_b;
+    } else if(match_type == SIG_STRCALL_CALL_JMP_IMM) {
+        match = match_b_bl_blximm;
     } else if(match_type == SIG_STRCALL_JMP_REG) {
         match = match_bxreg;
     } else if(match_type == SIG_STRCALL_CALL_REG) {
@@ -5225,19 +5353,33 @@ uint32_t find_str_arg_call(firmware *fw, iter_state_t *is, sig_rule_t *rule)
         return 0;
     }
 
-    uint32_t str_adr = find_str_bytes_main_fw(fw,rule->ref_name); // direct string must be near actual code
+    uint32_t search_flags = SIG_SEARCH_GET_F(rule->param);
+    size_t slen = (rule->param&SIG_NEAR_SUBSTR)?strlen(rule->ref_name):strlen(rule->ref_name)+1;
+    uint32_t str_adr = find_next_bytes_code(fw, rule->ref_name, slen, search_flags, 0);
     if(!str_adr) {
-        printf("find_str_arg_call: %s failed to find ref %s\n",rule->name,rule->ref_name);
-        return 0;
+        if(!(rule->flags & SIG_OPTIONAL)) {
+            printf("find_str_arg_call: %s failed to find ref %s\n",rule->name,rule->ref_name);
+        }
+        return  0;
     }
 
     do {
-        disasm_iter_init(fw,is,(ADR_ALIGN4(str_adr) - SEARCH_NEAR_REF_RANGE) | fw->thumb_default); // reset to a bit before where the string was found
-        uint32_t call_adr = find_const_ref_match(fw, is, SEARCH_NEAR_REF_RANGE*2, 8, reg, str_adr, match, FIND_CONST_REF_MATCH_ANY);
+        // adjust limits to avoid going out of adr range
+        adr_range_t *rng = adr_get_range(fw,str_adr);
+        if(!rng) {
+            printf("find_str_arg_call: %s invalid str_adr 0x%08x\n",rule->name,str_adr);
+            return 0;
+        }
+        uint32_t range = SIG_NEAR_GET_RANGE(rule->param);
+        uint32_t search_start = adr_range_clamp_adr_align4(rng, str_adr - range);
+        uint32_t search_end = adr_range_clamp_adr_align4(rng, str_adr + range);
+
+        disasm_iter_init(fw,is,search_start | fw->thumb_default); // reset to a bit before where the string was found
+        uint32_t call_adr = find_const_ref_match(fw, is, search_end - search_start, 8, reg, str_adr, match, FIND_CONST_REF_MATCH_ANY);
         if(call_adr) {
             return call_adr;
         }
-        str_adr = find_next_str_bytes_main_fw(fw,rule->ref_name, str_adr+strlen(rule->ref_name));
+        str_adr = find_next_str_bytes_code(fw, rule->ref_name, search_flags, str_adr + strlen(rule->ref_name));
     } while (str_adr);
     printf("find_str_arg_call: no match %s r%d\n",rule->name,reg-ARM_REG_R0);
     return 0;
@@ -5525,33 +5667,86 @@ int sig_match_named_next_func(firmware *fw, iter_state_t *is, sig_rule_t *rule)
     return 0;
 }
 
-// Match function using string
+// macros for sig_match_func_using_str
+// backtrack instruction count - matches ADR_HIST_SIZE 64
+#define SIG_USESTR_BACK_BITS 6
+#define SIG_USESTR_BACK_MASK ((1 << SIG_USESTR_BACK_BITS) - 1)
+#define SIG_USESTR_FWD_SHIFT 6
+// more than 7 instructions before push should be very rare
+#define SIG_USESTR_FWD_BITS 3
+#define SIG_USESTR_FWD_MASK (((1 << SIG_USESTR_FWD_BITS) - 1) << SIG_USESTR_FWD_SHIFT)
+
+// macros for rule definitions
+#define SIG_USESTR_BACK(x) ((x) & SIG_USESTR_BACK_MASK)
+#define SIG_USESTR_FWD(x) (((x) << SIG_USESTR_FWD_SHIFT) & SIG_USESTR_FWD_MASK)
+#define SIG_USESTR(back_insns,fwd_insns) (SIG_USESTR_BACK(back_insns)|SIG_USESTR_FWD(fwd_insns))
+// bits starting at SIG_SEARCH_SHIFT used for memory range selection with SIG_SEARCH_RAM etc
+
+// Match function using string, use SIG_USESTR* macros to define forward/backward limits
+// and SIG_SEARCH_* to specify memory ranges
+// supports SIG_NEAR_FULL_RANGE and SIG_NEAR_SUBSTR
+// backtracking assumes function begins with push starting with R4
+// forward assumes string ref is first instruction of function
+// Either may not be true!
 int sig_match_func_using_str(firmware *fw, iter_state_t *is, sig_rule_t *rule)
 {
-    uint32_t str_adr = find_str_bytes_main_fw(fw,rule->ref_name);
+    size_t slen = (rule->param&SIG_NEAR_SUBSTR)?strlen(rule->ref_name):strlen(rule->ref_name)+1;
+    uint32_t str_adr = find_next_bytes_code(fw, rule->ref_name, slen, SIG_SEARCH_GET_F(rule->param), 0);
     if(!str_adr) {
-        printf("sig_match_func_using_str: %s failed to find ref %s\n",rule->name,rule->ref_name);
+        if(!(rule->flags & SIG_OPTIONAL)) {
+            printf("sig_match_func_using_str: %s failed to find ref %s\n",rule->name,rule->ref_name);
+        }
         return  0;
     }
 
-    disasm_iter_init(fw,is,(ADR_ALIGN4(str_adr) - SEARCH_NEAR_REF_RANGE) | fw->thumb_default); // reset to a bit before where the string was found
+    // TODO may want flags to allow others
+    const insn_match_t match_push_r4[]={
+        {MATCH_INS(PUSH,   MATCH_OPCOUNT_ANY),  {MATCH_OP_REG(R4)}},
+        {ARM_INS_ENDING}
+    };
+    uint32_t back_count = rule->param & SIG_USESTR_BACK_MASK;
+    uint32_t fwd_count = (rule->param & SIG_USESTR_FWD_MASK) >> SIG_USESTR_FWD_SHIFT;
+
+    // adjust limits to avoid going out of adr range
+    adr_range_t *rng = adr_get_range(fw,str_adr);
+    if(!rng) {
+        printf("sig_match_func_using_str: %s invalid str_adr 0x%08x\n",rule->name,str_adr);
+        return 0;
+    }
+    uint32_t range = SIG_NEAR_GET_RANGE(rule->param);
+    uint32_t search_start = adr_range_clamp_adr_align4(rng, str_adr - range);
+    uint32_t search_end = adr_range_clamp_adr_align4(rng, str_adr + range);
+
+    disasm_iter_init(fw,is,search_start | fw->thumb_default); // reset to a bit before where the string was found
     // Find references to string
-    while(fw_search_insn(fw,is,search_disasm_const_ref,str_adr,NULL,str_adr+SEARCH_NEAR_REF_RANGE)) {
+    while(fw_search_insn(fw,is,search_disasm_const_ref,str_adr,NULL,search_end)) {
         // string reference address
         uint32_t ref_adr = is->insn->address | is->thumb;
-        // back up a bit
-        fw_disasm_iter_single(fw,ref_adr - rule->param);
-        int i;
-        // Search for push {r4,...} instruction
-        for (i=0; i<rule->param; i+=1) {
-            if (fw->is->insn->id == ARM_INS_PUSH && fw->is->insn->detail->arm.operands[0].reg == ARM_REG_R4) {
-                // Push instruction address
-                uint32_t f_adr = (fw->is->insn->address) | fw->is->thumb;
-                // If push is after string reference use string reference address as function start
-                if (f_adr > ref_adr) f_adr = ref_adr;
-                return save_sig_with_j(fw,rule->name,f_adr);
+
+        // search forward, for patterns like ldr rn,#str ... push ...
+        uint32_t i;
+        if(fwd_count) {
+            fw_disasm_iter_single(fw,ref_adr);
+            for(i=0; i<fwd_count; i++) {
+                fw_disasm_iter(fw);
+                // printf("%"PRIx64" sig_match_func_using_str: %s fwd %d %s %s\n",fw->is->insn->address, rule->name,i,fw->is->insn->mnemonic,fw->is->insn->op_str);
+
+                // TODO should have match / break on instruction unlikely here
+                if(insn_match(fw->is->insn,match_push_r4)) {
+                    // printf("sig_match_func_using_str: forward match %s\n",rule->name);
+                    // assume function starts with string ref
+                    // NOTE might not be true, could load other consts first!
+                    return save_sig_with_j(fw,rule->name, ref_adr);
+                }
             }
-            fw_disasm_iter(fw);
+        }
+        if(back_count) {
+            // printf("%"PRIx64" sig_match_func_using_str: %s back %d\n",is->insn->address,rule->name,back_count);
+            // TODO functions may start with ldr, mov etc before push (e.g. ExpCtrlTool_StopContiAE on some d7)
+            if(insn_match_find_hist_nth(fw,is,back_count,1,match_push_r4)) {
+                // printf("sig_match_func_using_str: back match %s\n",rule->name);
+                return save_sig_with_j(fw,rule->name,(fw->is->insn->address) | fw->is->thumb);
+            }
         }
     }
     return 0;
@@ -6002,13 +6197,92 @@ sig_rule_t sig_rules_main[]={
 
 {sig_match_named,   "err_init_task",    "init_task_error" },
 
-{sig_match_func_using_str,  "EnterToCompensationEVF",   "ExpOn",        8 },
-{sig_match_func_using_str,  "ExitFromCompensationEVF",  "ExpOff",       8 },
-{sig_match_func_using_str,  "ExpCtrlTool_StartContiAE", "StartContiAE", 30 },
-{sig_match_func_using_str,  "ExpCtrlTool_StopContiAE",  "StopContiAE",  28 },
+// either push, ldr or ldr, ldr, push)
+{sig_match_func_using_str,  "EnterToCompensationEVF",   "ExpOn",        SIG_USESTR(1,2) },
+{sig_match_func_using_str,  "ExitFromCompensationEVF",  "ExpOff",       SIG_USESTR(1,2) },
+// search back for push
+{sig_match_func_using_str,  "ExpCtrlTool_StartContiAE", "StartContiAE", SIG_USESTR_BACK(13) },
+// TODO some d7 cams have ldr before push, but fail to match for other reasons
+{sig_match_func_using_str,  "ExpCtrlTool_StopContiAE",  "StopContiAE",  SIG_USESTR_BACK(13) },
 {sig_match_init_sd_io_funcs,"init_sd_io_funcs",         "\nStartDiskboot\n",   SIG_NEAR_BEFORE(7,2) },
-{sig_match_sd_io_func,   "WriteSDCard",                 "init_sd_io_funcs", 0x54 }, // WriteSDCard is at 0x54 for all known d6/d7 firmware
-{sig_match_sd_io_func,   "ReadSDCard",                  "init_sd_io_funcs", 0x50 },
+{sig_match_sd_io_func,   "WriteSDCard",         "init_sd_io_funcs",     0x54 | SIG_SD_IO_FUNC_STR }, // WriteSDCard is at 0x54 for all known d6/d7 firmware
+{sig_match_sd_io_func,   "ReadSDCard",          "init_sd_io_funcs",     0x50 | SIG_SD_IO_FUNC_STR },
+{sig_match_sd_io_func,   "InitSDCard",          "init_sd_io_funcs",     0x58 | SIG_SD_IO_FUNC_STRD1, SIG_DRY_MAX(58) },
+{sig_match_sd_io_func,   "InitSDCard",          "init_sd_io_funcs",     0x58 | SIG_SD_IO_FUNC_STR | SIG_SD_IO_FUNC_STRD1, SIG_DRY_MIN(59) },
+// note this doesn't match on M6, which has two sets of possible IO funcs
+{sig_match_sd_io_func,   "GetSDCardTotalSect",  "init_sd_io_funcs",     0x64 | SIG_SD_IO_FUNC_STR },
+// sx280 is different from other dry52, no trailing "s" on the logs
+{sig_match_func_using_str,  "SD_ChgClkSpd",     "ChgClkSpd(%d,%d)",     SIG_USESTR_BACK(11)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR },
+{sig_match_func_using_str,  "SD_GetTtlSect",    "GetTtlSect(%d)",       SIG_USESTR_BACK(10)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR },
+{sig_match_named,           "SD_take_sem",      "SD_ChgClkSpd",         SIG_NAMED_NTH(1,SUB), SIG_DRY_MAXP(59,3) },
+{sig_match_named,           "SD_give_sem",      "SD_GetTtlSect",        SIG_NAMED_NTH(3,SUB), SIG_DRY_MAXP(59,3) },
+{sig_match_named,           "SD_debug_log",     "SD_GetTtlSect",        SIG_NAMED_NTH(2,SUB), SIG_DRY_MAXP(59,3) },
+{sig_match_named,           "sddomChangeClockSpeed","SD_ChgClkSpd",     SIG_NAMED_NTH(3,SUB), SIG_DRY_MAXP(59,3) },
+// m100 (59p4, d7) adds an extra call to the start of a bunch of SD functions, sx730 (59p4, d6) does not
+// could use string_match_near but sx280 strings differ
+{sig_match_named,           "SD_take_sem",      "SD_ChgClkSpd",         SIG_NAMED_NTH(1,SUB), SIG_DRY_MINP(59,4), SIG_NO_D7 },
+{sig_match_named,           "SD_give_sem",      "SD_GetTtlSect",        SIG_NAMED_NTH(3,SUB), SIG_DRY_MINP(59,4), SIG_NO_D7 },
+{sig_match_named,           "SD_debug_log",     "SD_GetTtlSect",        SIG_NAMED_NTH(2,SUB), SIG_DRY_MINP(59,4), SIG_NO_D7 },
+{sig_match_named,           "sddomChangeClockSpeed","SD_ChgClkSpd",     SIG_NAMED_NTH(3,SUB), SIG_DRY_MINP(59,4), SIG_NO_D7 },
+// +1 to Nths for M100
+{sig_match_named,           "SD_take_sem",      "SD_ChgClkSpd",         SIG_NAMED_NTH(2,SUB), SIG_DRY_MINP(59,4), SIG_NO_D6 },
+{sig_match_named,           "SD_give_sem",      "SD_GetTtlSect",        SIG_NAMED_NTH(4,SUB), SIG_DRY_MINP(59,4), SIG_NO_D6 },
+{sig_match_named,           "SD_debug_log",     "SD_GetTtlSect",        SIG_NAMED_NTH(3,SUB), SIG_DRY_MINP(59,4), SIG_NO_D6 },
+{sig_match_named,           "sddomChangeClockSpeed","SD_ChgClkSpd",     SIG_NAMED_NTH(4,SUB), SIG_DRY_MINP(59,4), SIG_NO_D6 },
+// error messages changed NG! to ERR!
+{sig_match_str_arg_call,"SD_error_log", "%s(%d) MicroSeconds = 0 ",SIG_STRCALL_ARG(1)|SIG_STRCALL_JMP_IMM|SIG_SEARCH_ROM|SIG_SEARCH_RAM|SIG_NEAR_SUBSTR},
+{sig_match_func_using_str,  "SD_GetSpd",     "GetSpd(%d)",     SIG_USESTR_BACK(11)|SIG_SEARCH_ROM|SIG_SEARCH_RAM|SIG_NEAR_SUBSTR },
+{sig_match_named,           "SD_get_speed_id","SD_GetSpd",     SIG_NAMED_NTH(3,SUB), SIG_DRY_MAXP(59,3) },
+{sig_match_named,           "SD_get_speed_id","SD_GetSpd",     SIG_NAMED_NTH(3,SUB), SIG_DRY_MINP(59,4), SIG_NO_D7 },
+{sig_match_named,           "SD_get_speed_id","SD_GetSpd",     SIG_NAMED_NTH(4,SUB), SIG_DRY_MINP(59,4), SIG_NO_D6 },
+{sig_match_near_str, "SetSDClkFrequency","%s(%d) SetSDClkFrequency() ",SIG_NEAR_BEFORE(6,1)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR },
+{sig_match_near_str, "SD_CMD55_SendAppCommand","%s(%d) CMD41_GetCardPowerUpStatu() ",SIG_NEAR_AFTER(10,3)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR },
+{sig_match_named,    "SD_cmd_setup",        "SD_CMD55_SendAppCommand",  SIG_NAMED_NTH(1,SUB) },
+{sig_match_named,    "SD_cmd_setup_resp48b","SD_CMD55_SendAppCommand",  SIG_NAMED_NTH(2,SUB) },
+{sig_match_named,    "SD_cmd_send",         "SD_CMD55_SendAppCommand",  SIG_NAMED_NTH(3,SUB) },
+{sig_match_named,    "sdconWaitInterrupt",  "SD_CMD55_SendAppCommand",  SIG_NAMED_NTH(4,SUB) },
+{sig_match_func_using_str, "SD_HWInit","HWInit(%d)", SIG_USESTR_BACK(1)|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR, SIG_DRY_MAX(52) },
+{sig_match_func_using_str, "SD_HWInit","HWInit(%d)s",SIG_USESTR_BACK(5)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_FULL_RANGE, SIG_DRY_MIN(53) },
+{sig_match_named,    "EnableSDCONHClk",     "SD_HWInit",  SIG_NAMED_NTH(2,SUB) },
+{sig_match_named,    "EnableSDClk",         "SD_HWInit",  SIG_NAMED_NTH(4,SUB) },
+// HWInit varies in later cams, cutoff at 55 avoid ERR/NG string change
+{sig_match_named,    "DisableSDClk",        "SD_HWInit",  SIG_NAMED_NTH(8,SUB), SIG_DRY_MAX(55) },
+{sig_match_named,    "DisableSDCONHClk",    "SD_HWInit",  SIG_NAMED_NTH(9,SUB), SIG_DRY_MAX(55) },
+{sig_match_near_str, "DisableSDClk",        "%s(%d) sddomInitializeSDCard2nd() ERR!\n", SIG_NEAR_BEFORE(6,1)|SIG_SEARCH_RAM|SIG_SEARCH_ROM, SIG_DRY_MIN(56) },
+{sig_match_near_str, "DisableSDCONHClk",    "%s(%d) sddomInitializeSDCard2nd() ERR!\n", SIG_NEAR_AFTER(8,2)|SIG_SEARCH_RAM|SIG_SEARCH_ROM, SIG_DRY_MIN(56) },
+{sig_match_named,    "SD_set_clk_reg",      "EnableSDCONHClk",  SIG_NAMED_NTH(1,SUB) },
+{sig_match_named,    "SD_get_clk_reg",      "EnableSDCONHClk",  SIG_NAMED_NTH(2,JMP_SUB) },
+{sig_match_near_str, "SD_CMD6_SwitchFunction","%s(%d) CMD6_SwitchFunction_SD() NG!\n", SIG_NEAR_BEFORE(7,1)|SIG_SEARCH_RAM|SIG_SEARCH_ROM, SIG_DRY_MAX(55) },
+// d7 compiler puts call far from string ref
+{sig_match_near_str, "SD_CMD6_SwitchFunction","%s(%d) CMD6_SwitchFunction_SD() ERR!\n", SIG_NEAR_BEFORE(7,1)|SIG_SEARCH_RAM|SIG_SEARCH_ROM, SIG_DRY_MIN(56), SIG_NO_D7 },
+{sig_match_near_str, "SD_CMD6_SwitchFunction","%s(%d) Function ERROR ( error with argument ) ERR!\n", SIG_NEAR_AFTER(8,1), SIG_DRY_MIN(58), SIG_NO_D6 },
+{sig_match_named,    "SD_set_ctrl_reg",     "SD_cmd_setup",             SIG_NAMED_NTH(1,SUB) },
+{sig_match_named,    "SD_set_ctrl_reg_bits","SD_cmd_send",              SIG_NAMED_NTH(2,SUB) },
+{sig_match_named,    "SD_get_ctrl_reg",     "SD_CMD6_SwitchFunction",   SIG_NAMED_NTH(1,SUB) },
+// d7 uses some kind of delay loop instead of microwait in DisableSDClk
+{sig_match_named,    "SdcommonMicroWait",   "DisableSDClk", SIG_NAMED_NTH(2,SUB), SIG_DRY_ANY, SIG_NO_D7},
+// dry58+ uses microwait in hwinit
+{sig_match_named,    "SdcommonMicroWait",   "SD_HWInit",    SIG_NAMED_NTH(5,SUB), SIG_DRY_MIN(58), SIG_NO_D6},
+{sig_match_named,    "microwait",           "SdcommonMicroWait",SIG_NAMED_NTH(3,JMP_SUB), SIG_DRY_ANY, SIG_NO_D7},
+{sig_match_named,    "microwait",           "SdcommonMicroWait",SIG_NAMED_NTH(1,JMP_SUB), SIG_DRY_MIN(58), SIG_NO_D6},
+{sig_match_func_using_str,"SD_CrdRd","CrdRd(%d,0x%x,0x%x,0x%x,%d)", SIG_USESTR_BACK(17)|SIG_SEARCH_ROM|SIG_SEARCH_RAM|SIG_NEAR_SUBSTR },
+{sig_match_func_using_str,"SD_CrdWr","CrdWr(%d,0x%x,0x%x,0x%x,%d)", SIG_USESTR_BACK(17)|SIG_SEARCH_ROM|SIG_SEARCH_RAM|SIG_NEAR_SUBSTR },
+{sig_match_near_str, "sddomCARDChainingRead","%s(%d) sddomCARDChainingRead() ", SIG_NEAR_BEFORE(6,1)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR },
+{sig_match_near_str, "sddomCARDDmaRead","%s(%d) sddomCARDDmaRead() ", SIG_NEAR_BEFORE(6,1)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR },
+// task ID added in dry52 after sx280
+{sig_match_near_str, "sddomCARDChainingWrite","%s(%d) sddomCARDChainingWrite() ", SIG_NEAR_BEFORE(4,1)|SIG_NEAR_SUBSTR, SIG_DRY_MAX(52), SIG_OPTIONAL },
+{sig_match_near_str, "sddomCARDDmaWrite","%s(%d) sddomCARDDmaWrite() ", SIG_NEAR_BEFORE(4,1)|SIG_NEAR_SUBSTR, SIG_DRY_MAX(52), SIG_OPTIONAL },
+{sig_match_near_str, "sddomCARDChainingWrite","%s(%d)[TaskID = %d] sddomCARDChainingWrite() ", SIG_NEAR_BEFORE(4,1)|SIG_NEAR_SUBSTR, SIG_DRY_MAX(52), SIG_OPTIONAL },
+{sig_match_near_str, "sddomCARDDmaWrite","%s(%d)[TaskID = %d] sddomCARDDmaWrite() ", SIG_NEAR_BEFORE(4,1)|SIG_NEAR_SUBSTR, SIG_DRY_MAX(52), SIG_OPTIONAL },
+{sig_match_near_str, "sddomCARDChainingWrite","%s(%d)[TaskID = %d] sddomCARDChainingWrite() ", SIG_NEAR_BEFORE(6,1)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR, SIG_DRY_MIN(53) },
+{sig_match_near_str, "sddomCARDDmaWrite","%s(%d)[TaskID = %d] sddomCARDDmaWrite() ", SIG_NEAR_BEFORE(6,1)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR, SIG_DRY_MIN(53) },
+// d7 compiler puts call far from ref
+{sig_match_near_str, "SD_CMD18_ReadMultiBlock","%s(%d) CMD18_ReadMultiBlock() ", SIG_NEAR_BEFORE(3,1)|SIG_SEARCH_RAM|SIG_SEARCH_ROM|SIG_NEAR_SUBSTR, SIG_DRY_ANY, SIG_NO_D7 },
+{sig_match_named, "SD_CMD18_ReadMultiBlock","sddomCARDDmaRead", SIG_NAMED_NTH(1,SUB), SIG_DRY_ANY, SIG_NO_D6 },
+{sig_match_named, "sdcmdDmaRead","SD_CMD18_ReadMultiBlock", SIG_NAMED_NTH(1,SUB) },
+// d7 inlines one call
+{sig_match_named, "SD_setup_dma_read","sdcmdDmaRead", SIG_NAMED_NTH(3,SUB), SIG_DRY_ANY, SIG_NO_D7 },
+{sig_match_named, "SD_setup_dma_read","sdcmdDmaRead", SIG_NAMED_NTH(2,SUB), SIG_DRY_ANY, SIG_NO_D6 },
 
 {NULL},
 };
@@ -6520,7 +6794,7 @@ void find_exception_handlers(firmware *fw, iter_state_t *is)
     }
     // both d6 and d7 appear to have an ARM instruction in reset, and thumb in the remaining
     // which appears contrary to arm documentation (ARM DDI 0406C.c (ID051414)
-    // On digic 6, Reset appears to be an infinte loop, so must not be expected in any case
+    // On digic 6, Reset appears to be an infinite loop, so must not be expected in any case
     disasm_iter_init(fw, is, ex_vec);
     disasm_iter(fw, is);
 

@@ -78,7 +78,9 @@
 { 12918,1,0xc0220120,0xfffe0040 }, // sx170is
 { 12919,1,0xc022302c,0xfff40040 }, // sx510hs
 #elif (NEED_ENCODED_DISKBOOT == 12)
+{ 12931,4,0xd20b0994,0xfff20040 }, // g1x2
 { 12933,4,0xd20b0994,0xfff20040 }, // sx700hs
+{ 12934,3,0xc022d1fc,0xfff40040 }, // sx600hs
 { 12935,3,0xc022d1fc,0xffff0040 }, // ixus150_elph140
 { 12936,3,0xc022d1fc,0xffff0040 }, // ixus145_elph135
 { 12937,3,0xc022d1fc,0xfff40040 }, // ixus265_elph340hs
@@ -104,9 +106,11 @@
 { 12988,5,0xD20801E4,0xe1f20270 }, // g7x2
 { 12989,3,0xc022d1fc,0xfffe0270 }, // ixus285_elph360hs
 { 12991,3,0xc022d1fc,0xfffe0270 }, // sx420is
+{ 12992,3,0xc022d1fc,0xfffe0270 }, // ixus180_elph190
 { 12993,3,0xc022d1fc,0xffff0270 }, // ixus175_elph180
 { 12995,3,0xc022d1fc,0xfffe0270 }, // sx620hs
 #elif (NEED_ENCODED_DISKBOOT == 17)
+{ 13011,3,0xc022d1fc,0xfffe0270 }, // ixus190_elph200
 { 13012,3,0xc022d1fc,0xffff0270 }, // ixus185_elph185
 { 13013,3,0xc022d1fc,0xfffe0270 }, // sx430is
 { 13014,4,0xd20b0994,0xfff20270 }, // sx730hs

@@ -370,6 +370,13 @@
   "serie": "PowerShot",
   "name": "G"
  },
+ "g1x2": {
+  "desc": "G1 X Mark II",
+  "mid": 56885248,
+  "pid": 12931,
+  "serie": "PowerShot",
+  "name": "G"
+ },
  "g5x": {
   "desc": "G5 X",
   "mid": 60096512,
@@ -533,6 +540,14 @@
   "name": "IXUS",
   "aka": "ELPH 180, IXY 180"
  },
+ "ixus180_elph190": {
+  "desc": "IXUS 180",
+  "mid": 67305472,
+  "pid": 12992,
+  "serie": "Digital",
+  "name": "IXUS",
+  "aka": "ELPH 190 IS, IXY 190"
+ },
  "ixus185_elph185": {
   "desc": "IXUS 185",
   "mid": 68485120,
@@ -540,6 +555,14 @@
   "serie": "Digital",
   "name": "IXUS",
   "aka": "ELPH 185, IXY 200"
+ },
+ "ixus190_elph200": {
+  "desc": "IXUS 190",
+  "mid": 68419584,
+  "pid": 13011,
+  "serie": "Digital",
+  "name": "IXUS",
+  "aka": "ELPH 200, IXY 210"
  },
  "ixus200_sd980": {
   "desc": "IXUS 200 IS",
@@ -588,6 +611,14 @@
   "serie": "Digital",
   "name": "IXUS",
   "aka": "ELPH 350 HS, IXY 640"
+ },
+ "ixus285_elph360hs": {
+  "desc": "IXUS 285 HS",
+  "mid": 60358656,
+  "pid": 12989,
+  "serie": "Digital",
+  "name": "IXUS",
+  "aka": "ELPH 360 HS, IXY 650"
  },
  "ixus300_sd4000": {
   "desc": "IXUS 300 HS",
@@ -1065,6 +1096,13 @@
   "serie": "PowerShot",
   "name": "SX"
  },
+ "sx430is": {
+  "desc": "SX430 IS",
+  "mid": 68550656,
+  "pid": 13013,
+  "serie": "PowerShot",
+  "name": "SX"
+ },
  "sx500is": {
   "desc": "SX500 IS",
   "mid": 53936128,
@@ -1104,6 +1142,13 @@
   "desc": "SX60 HS",
   "mid": 57999360,
   "pid": 12954,
+  "serie": "PowerShot",
+  "name": "SX"
+ },
+ "sx600hs": {
+  "desc": "SX600 HS",
+  "mid": 57081856,
+  "pid": 12934,
   "serie": "PowerShot",
   "name": "SX"
  },

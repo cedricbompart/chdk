@@ -193,7 +193,7 @@ uint32_t find_next_str_bytes_range(firmware *fw, const char *str, uint32_t adr,u
     return find_next_bytes_range(fw,str,strlen(str)+1,adr,max_adr);
 }
 
-uint32_t find_next_str_bytes_main_fw(firmware *fw, const char *str, uint32_t adr)
+uint32_t find_next_bytes_main_fw(firmware *fw, const void *bytes, size_t len, uint32_t adr)
 {
     // max is end of fw code + 4096, assuming it fits in fw
     // while early code could technically load from base - 1k, unlikely
@@ -203,7 +203,12 @@ uint32_t find_next_str_bytes_main_fw(firmware *fw, const char *str, uint32_t adr
     } else {
         max_adr = fw->base + fw->size8;
     }
-    return find_next_bytes_range(fw,str,strlen(str)+1,adr,max_adr);
+    return find_next_bytes_range(fw,bytes,len,adr,max_adr);
+}
+
+uint32_t find_next_str_bytes_main_fw(firmware *fw, const char *str, uint32_t adr)
+{
+    return find_next_bytes_main_fw(fw,str,strlen(str)+1,adr);
 }
 
 // find a string within range of LDR pc or ADR, starting from main fw
@@ -223,6 +228,95 @@ uint32_t find_next_str_bytes(firmware *fw, const char *str, uint32_t adr)
 uint32_t find_str_bytes(firmware *fw, const char *str)
 {
     return find_next_str_bytes(fw,str,fw->base);
+}
+
+// find a byte sequence within adr_range containing start adr
+uint32_t find_next_bytes_adr_range(firmware *fw, const void *bytes, size_t len, uint32_t adr)
+{
+    if(!adr) {
+        fprintf(stderr,"find_next_str_bytes_adr_range: null adr\n");
+        return 0;
+    }
+    adr_range_t *rng = adr_get_range(fw,adr);
+    if(!rng) {
+        fprintf(stderr,"find_next_str_bytes_adr_range: adr 0x%x out of range\n", adr);
+        return 0;
+    }
+    // find bytes using ROM address mapping
+    uint32_t start_adr = adr2romadr(fw, adr);
+    uint32_t max_adr = adr2romadr(fw, rng->start + rng->bytes - 1);
+    uint32_t r = find_next_bytes_range(fw,bytes,len,start_adr,max_adr);
+    if(r) {
+        return romadr2adr(fw,r);
+    }
+    return r;
+}
+
+// find a byte sequence within the specified adr ranges, using ADR_RANGE_M_* defines
+// if adr is 0, start with first matching range
+uint32_t find_next_bytes_adr_ranges(firmware *fw, const void *bytes, size_t len, uint32_t range_match, uint32_t adr)
+{
+    adr_range_t *rng = NULL;
+    if(adr) {
+        rng = adr_get_range(fw,adr);
+        if(!rng) {
+            fprintf(stderr,"find_next_str_bytes_adr_ranges: adr 0x%x out of range\n", adr);
+            return 0;
+        }
+    }
+    do {
+        if(!adr) {
+            rng = adr_range_find_next(fw,rng,range_match);
+            // no more ranges matching criteria
+            if(!rng) {
+                return 0;
+            }
+            adr = rng->start;
+            rng++;
+        }
+        // TODO would be nice to be able to restrict ROM to main_fw
+        // searching whole ROM and copied regions doesn't make much sense
+        // but if search ram and ROM, probably want ROM last
+        adr = find_next_bytes_adr_range(fw,bytes,len,adr);
+    } while(!adr);
+    return adr;
+}
+
+// find a byte sequence in possibly code ranges defined by SEARCH_F_* bits in search_ranges
+// if adr is 0, start with first matching range
+uint32_t find_next_bytes_code(firmware *fw, const void *bytes, size_t len, uint32_t search_ranges, uint32_t adr)
+{
+    // TODO ugly flag remapping
+    // ROM handled seperately because we want to do it last, and respect main code region
+    uint32_t range_match = 0;
+    if(search_ranges & SEARCH_F_RAM_CODE) {
+        range_match |= ADR_RANGE_M_RAM_CODE;
+    }
+    if(search_ranges & SEARCH_F_TCM_CODE) {
+        range_match |= ADR_RANGE_M_TCM_CODE;
+    }
+    uint32_t str_adr = 0;
+    if(range_match) {
+        // if adr is in ROM, this will return 0 since not include in range_match
+        str_adr = find_next_bytes_adr_ranges(fw, bytes, len, range_match, adr);
+        if(str_adr) {
+            return str_adr;
+        }
+    }
+    if(!(search_ranges & SEARCH_F_ROM_CODE)) {
+        return 0;
+    }
+    if(!adr) {
+        adr = fw->rom_code_search_min_adr;
+    }
+    return find_next_bytes_main_fw(fw,bytes,len,adr);
+}
+
+// find a string in possibly code ranges defined by SEARCH_F_* bits in search_ranges
+// if adr is 0, start with first matching range
+uint32_t find_next_str_bytes_code(firmware *fw, const char *str, uint32_t search_ranges, uint32_t adr)
+{
+    return find_next_bytes_code(fw, str, strlen(str)+1, search_ranges, adr);
 }
 
 int isASCIIstring(firmware *fw, uint32_t adr)
@@ -255,6 +349,69 @@ adr_range_t *adr_get_range(firmware *fw, uint32_t adr)
             return r;
         }
         r++;
+    }
+    return NULL;
+}
+
+// round adr to fall within adr_range with 4 byte alignment
+uint32_t adr_range_clamp_adr_align4(adr_range_t *r, uint32_t adr)
+{
+    if(!r || r->type == ADR_RANGE_INVALID || r->bytes < 8) {
+        return 0;
+    }
+    adr = ADR_ALIGN4(adr);
+    if(adr < r->start) {
+        adr = r->start;
+        if((adr & ~3) != adr) {
+            adr = ADR_ALIGN4(adr) + 4;
+        }
+    } else if(adr > r->start + r->bytes - 1) {
+        adr = ADR_ALIGN4(r->start + r->bytes - 4);
+    }
+    return adr;
+}
+
+// return whether the range matches the give ADR_RANGE_M bits
+int adr_range_match(adr_range_t *r, uint32_t range_match)
+{
+    if(!r) {
+        return 0;
+    }
+    if(r->type == ADR_RANGE_ROM && (range_match & ADR_RANGE_M_ROM)) {
+        return 1;
+    }
+    if(r->type == ADR_RANGE_INIT_DATA && (range_match & ADR_RANGE_M_RAM_DATA)) {
+        return 1;
+    }
+    if(r->type == ADR_RANGE_RAM_CODE) {
+        if((r->flags & ADR_RANGE_FL_EVEC) && (range_match & ADR_RANGE_M_EVEC)) {
+            return 1;
+        }
+        if((r->flags & ADR_RANGE_FL_TCM) && (range_match & ADR_RANGE_M_TCM_CODE)) {
+            return 1;
+        }
+        // ram code only
+        if(range_match & ADR_RANGE_M_RAM_CODE) {
+            if(r->flags & (ADR_RANGE_FL_EVEC | ADR_RANGE_FL_TCM)) {
+                return 0;
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// return next address range matching critera, starting from rng, or first if null
+adr_range_t *adr_range_find_next(firmware *fw, adr_range_t *start, uint32_t range_match)
+{
+    adr_range_t *r;
+    if(!start) {
+        start = &fw->adr_ranges[0];
+    }
+    for(r=start;r->type != ADR_RANGE_INVALID;r++) {
+        if(adr_range_match(r,range_match)) {
+            return r;
+        }
     }
     return NULL;
 }
@@ -304,6 +461,38 @@ uint8_t* adr2ptr_with_data(firmware *fw, uint32_t adr)
         default:
             return NULL;
     }
+}
+
+// return ROM address of address that may be in a remapped adr_range
+uint32_t adr2romadr(firmware *fw, uint32_t adr)
+{
+    adr_range_t *r = adr_get_range(fw,adr);
+    if(r) {
+        return (adr - r->start) + r->src_start;
+    }
+    return 0;
+}
+
+// return the copied address of a ROM address in the source area, or 0 if out of range
+// ROM addresses are returned as-is
+uint32_t romadr2adr(firmware *fw, uint32_t adr)
+{
+    int i;
+    adr_range_t *r=fw->adr_ranges;
+    for(i=0;i<fw->adr_range_count;i++,r++) {
+        // ROM contains all other source regions, handle after others
+        if(r->type == ADR_RANGE_ROM) {
+            continue;
+        }
+        if(adr >= r->src_start && adr < r->src_start + r->bytes) {
+            return adr - r->src_start + r->start;
+        }
+    }
+    // if adr is a valid ROM address, return as is
+    if(adr_get_range_type(fw, adr) == ADR_RANGE_ROM) {
+        return adr;
+    }
+    return 0;
 }
 
 // return constant string describing type
@@ -2117,7 +2306,7 @@ int insn_match_find_next(firmware *fw, iter_state_t *is, int max_insns, const in
     return 0;
 }
 
-// iterate is until current has matched any of the provided matches N times or until max_insns reached
+// iterate is until current instruction has matched any of the provided matches N times or max_insns reached
 int insn_match_find_nth(firmware *fw, iter_state_t *is, int max_insns, int num_to_match, const insn_match_t *match)
 {
     int i=0;
@@ -2134,6 +2323,7 @@ int insn_match_find_nth(firmware *fw, iter_state_t *is, int max_insns, int num_t
         for(m=match;m->id != ARM_INS_ENDING;m++) {
             if(insn_match(is->insn,m)) {
                 num_matched++;
+                break;
             }
         }
         if(num_matched == num_to_match) {
@@ -2162,6 +2352,73 @@ int insn_match_find_next_seq(firmware *fw, iter_state_t *is, int max_insns, cons
         // non-matching
         count++;
     }
+    return 0;
+}
+
+/*
+backtrack through history finding the Nth instruction matching any of the provided matches
+affects fw->is, does not affect is_init
+max_insns excludes current instruction, so 1 means the previous instruction
+*/
+int insn_match_find_hist_nth(firmware *fw, iter_state_t *is_init, int max_insns, int num_to_match, const insn_match_t *match)
+{
+    int i=1;
+    int num_matched=0;
+    // requesting > hist size is a bug, always fail
+    if(max_insns >= ADR_HIST_SIZE) {
+        fprintf(stderr,"%"PRIx64" insn_match_find_hist_nth max_insns %d >= ADR_HIST_MAX %d\n",is_init->insn->address,max_insns, ADR_HIST_SIZE);
+        return 0;
+    }
+    // if you want to check the current instruction, just use normal match functions
+    if(max_insns < 1) {
+        fprintf(stderr,"%"PRIx64" insn_match_find_hist_nth max_insns %d < 1\n",is_init->insn->address,max_insns);
+        return 0;
+    }
+    // requesting 0 matches probably a mistake
+    if(num_to_match < 1) {
+        fprintf(stderr,"%"PRIx64" insn_match_find_hist_nth max_insns %d < 1\n",is_init->insn->address,num_to_match);
+        return 0;
+    }
+    // count includes current instruction. Calling with empty history probably a mistake
+    if(is_init->ah.count <= 1) {
+        fprintf(stderr,"%"PRIx64" insn_match_find_hist_nth empty history\n",is_init->insn->address);
+        return 0;
+    }
+    // history size is unpredictable, clamp if not available
+    if(is_init->ah.count - 1 < max_insns) {
+        // printf("%"PRIx64" insn_match_find_hist_nth clamp max_insns %d %d\n",is_init->insn->address,max_insns,is_init->ah.count-1);
+        max_insns = is_init->ah.count-1;
+    }
+    // no match is possible within available history
+    if(num_to_match > max_insns) {
+        // printf("%"PRIx64" insn_match_find_hist_nth num_to_match %d > max_insns %d\n",is_init->insn->address,num_to_match,max_insns);
+        return 0;
+    }
+
+    while(i <= max_insns) {
+        // thumb state comes from hist
+        if(!fw_disasm_iter_single(fw,adr_hist_get(&is_init->ah,i))) {
+            // break on non-code
+            // fprintf(stderr,"insn_match_find_hist_nth: history disasm failed 0x%"PRIx64"\n",fw->is->insn->address);
+            return 0;
+        }
+        // printf("%"PRIx64" insn_match_find_hist_nth %d %s %s\n",fw->is->insn->address,i,fw->is->insn->mnemonic,fw->is->insn->op_str);
+
+        const insn_match_t *m;
+        // check matches
+        for(m=match;m->id != ARM_INS_ENDING;m++) {
+            if(insn_match(fw->is->insn,m)) {
+                num_matched++;
+                // printf("%"PRIx64" insn_match_find_hist_nth match\n",fw->is->insn->address);
+                break;
+            }
+        }
+        if(num_matched == num_to_match) {
+            return 1;
+        }
+        i++;
+    }
+    // limit hit
     return 0;
 }
 
@@ -2333,6 +2590,8 @@ void firmware_load(firmware *fw, const char *filename, uint32_t base_adr,int fw_
     findRanges(fw);
 
     fw->adr_range_count=0;
+    // ensure all are initialized to invalid
+    memset(&fw->adr_ranges,0,sizeof(fw->adr_ranges));
     // add ROM
     fw_add_adr_range(fw,fw->base, fw->base+fw->size8, fw->base, ADR_RANGE_ROM, ADR_RANGE_FL_NONE);
 
