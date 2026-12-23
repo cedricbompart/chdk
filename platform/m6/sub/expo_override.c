@@ -10,24 +10,24 @@
  *
  * Order of events in a shot:
  *   shot start  capt_seq_expo_override_c  CHDK's menu and script overrides run; the Tv, Av and Sv
- *                                         they set are kept (expo_override[])
+ *                                         they set are kept (expo_override[]), an Sv as a fixed ISO
  *   each frame  FixExposure (ExpCtrl.c)   Canon meters frame 1; burst frames 2+ reuse frame 1's
  *                                         exposure, except that with Auto ISO it meters the ISO again
- *               expdrv_apply_overrides    ExpDrv set-exposure message: Av, and the ISO gain of
- *                                         burst frames
+ *               expdrv_apply_overrides    ExpDrv set-exposure message: Av, and the gain of the
+ *                                         fixed ISO
  *               shutter_apex2us           Shutter.c converts the Tv: put back the CHDK Tv
  *               fix_exif_overrides        the shot's EXIF copy and the live properties (DNG)
  *               capt_seq_raw_hook_c       CHDK raw hook; bracketing sets the next frame's Tv, Av or Sv
- *   shot end    burst_iso_restore         kbd task: Auto ISO put back after a burst
+ *   shot end    iso_auto_restore          kbd task: Auto ISO put back after the shot
  *
  * What is handled where (tested status in platform/m6/notes.txt):
  *   Tv   override (menu, script), single shot and burst; bracketing   shutter_apex2us
  *   Av   override (menu, script), single shot and burst; bracketing   expdrv_apply_overrides,
  *        clamped to the lens range (no clamp for a lens without contacts)
- *   ISO  single shot, or frame 1 of a burst: Canon uses the properties CHDK sets, nothing to do
- *        burst frames 2+ (bracketing, menu override), user ISO fixed or Auto: a fixed ISO mode is
- *        set in the raw hook and its gain applied in expdrv_apply_overrides; CHDK's restore puts
- *        back a fixed user ISO, burst_iso_restore an Auto one
+ *   ISO  override (menu, script), single shot and burst; bracketing, user ISO fixed or Auto: a
+ *        fixed ISO mode is set at shot start (frame 1) or in the raw hook (next frame) and its gain
+ *        applied in expdrv_apply_overrides; CHDK's restore puts back a fixed user ISO,
+ *        iso_auto_restore an Auto one
  *   EXIF and DNG of every frame                                       fix_exif_overrides
  */
 
@@ -80,13 +80,14 @@ static void expo_override_keep_changes(int shot, const int *enabled)
 }
 
 /*---------------------------------------------------------------------------------------------------
- * ISO of burst frames
+ * ISO set by CHDK
  *
  * The sensor gain comes from the Sensitive.c state, which ApplyIsoModeGain builds from PROPCASE_ISO_MODE.
- * With a fixed ISO, FixExposure (ExpCtrl.c sub_e0292626) leaves it alone for each frame; with Auto ISO
- * it meters its own (IsAutoIso sub_e02fb550, checked per frame @0xe0292956). shooting_set_sv96 switches
- * to Auto ISO, so a CHDK Sv for the next frame is set as a fixed ISO mode and its gain applied in the
- * ExpDrv message handler of that frame.
+ * shooting_set_sv96 switches to Auto ISO, and with Auto ISO FixExposure (ExpCtrl.c sub_e0292626,
+ * IsAutoIso sub_e02fb550 checked per frame @0xe0292956) takes the analog gain from Canon's own Auto ISO
+ * state and puts only the rest of the CHDK Sv in the message's digital gain, which stops at -1 stop
+ * (sub_e02f25a2): below that the brightness and the black level are wrong. So a CHDK Sv is set as a
+ * fixed ISO mode and its gain applied in the ExpDrv message handler of that frame.
  */
 extern int _IsoFromSv96(int sv96);
 extern int _Sv96FromIso(short *sv96, short *sv96_2, short *a, short *b, int iso);
@@ -94,14 +95,14 @@ extern void _ApplyIsoModeGain(void);
 
 #define ISO_MODE_FIXED   50     // ISO_MODE 0 and 1 are Auto
 
-static int burst_iso_user;  // ISO_MODE before the first frame CHDK changed (Auto: 0 or 1)
-static int burst_iso_next;  // ISO_MODE set for the next frame, 0 if none
-static int burst_iso_apply; // the next ExpDrv message applies burst_iso_next; cleared once used
+static int iso_user_mode;       // ISO_MODE at shot start, before CHDK changed it (Auto: 0 or 1)
+static int iso_mode_fixed;      // ISO_MODE set for the coming frame, 0 if none
+static int iso_gain_pending;    // the next ExpDrv message applies iso_mode_fixed; cleared once used
 
-// Auto user ISO: ISO_MODE to put back once shooting ends, and the fixed one the burst left set
-static volatile int burst_iso_restore_pending;
-static volatile int burst_iso_restore_mode;
-static volatile int burst_iso_restore_set;
+// Auto user ISO: ISO_MODE to put back once shooting ends, and the fixed one the shot left set
+static volatile int iso_auto_restore_pending;
+static volatile int iso_auto_restore_mode;
+static volatile int iso_auto_restore_set;
 
 static void set_iso_mode_prop(int iso)
 {
@@ -115,20 +116,9 @@ static int get_iso_mode_prop(void)
     return mode;
 }
 
-// raw hook, before the CHDK code
-static void burst_iso_before_hook(void)
-{
-    if (burst_iso_next) {
-        // let shooting_set_sv96 see the user's ISO mode again, not the one set for this frame
-        set_iso_mode_prop(burst_iso_user);
-    } else {
-        burst_iso_user = get_iso_mode_prop();
-    }
-}
-
-// raw hook, after the CHDK code: an active Sv override becomes the fixed ISO mode of the next frame,
-// rounded to the firmware ISO of its 1/3 stop band (the EXIF then says that ISO)
-static void burst_iso_after_hook(void)
+// an active Sv override becomes the fixed ISO mode of the coming frame, rounded to the firmware ISO
+// of its 1/3 stop band (the EXIF then says that ISO)
+static void iso_override_to_fixed_mode(void)
 {
     expo_override_t *o = &expo_override[EXPO_SV];
     short sv = 0;
@@ -140,38 +130,38 @@ static void burst_iso_after_hook(void)
         return;
     o->value = sv;
     set_iso_mode_prop(iso);
-    burst_iso_next = iso;
-    burst_iso_apply = 1;
-    if (burst_iso_user < ISO_MODE_FIXED) {
-        burst_iso_restore_mode = burst_iso_user;
-        burst_iso_restore_set = iso;
-        burst_iso_restore_pending = 1;
+    iso_mode_fixed = iso;
+    iso_gain_pending = 1;
+    if (iso_user_mode < ISO_MODE_FIXED) {
+        iso_auto_restore_mode = iso_user_mode;
+        iso_auto_restore_set = iso;
+        iso_auto_restore_pending = 1;
     }
 }
 
-// ExpDrv message handler: the gain of the ISO mode set in the raw hook. Once only: the last frame's
-// raw hook also sets it, and no frame follows.
-static void burst_iso_apply_gain(short *msg)
+// ExpDrv message handler: the gain of the fixed ISO mode. Once only: the last frame's raw hook also
+// sets it, and no frame follows.
+static void iso_gain_apply(short *msg)
 {
-    if (!burst_iso_apply)
+    if (!iso_gain_pending)
         return;
-    burst_iso_apply = 0;
+    iso_gain_pending = 0;
     _ApplyIsoModeGain();
     // the handler adds the message's extra digital gain to it later (sub_e01cfae2)
     if (msg[4] != -0xc00)   // -0xc00: no gain (ImgGain.c asserts on it)
         msg[4] = 0;
 }
 
-// kbd task, before kbd_process: once shooting ends, put back the Auto ISO mode the burst replaced.
+// kbd task, before kbd_process: once shooting ends, put back the Auto ISO mode the shot replaced.
 // Runs before CHDK's own restore, which then puts back a fixed ISO the menu override saved.
-// Left alone if something else changed ISO_MODE since the burst set it.
-void burst_iso_restore(void)
+// Left alone if something else changed ISO_MODE since the shot set it.
+void iso_auto_restore(void)
 {
-    if (!burst_iso_restore_pending || shooting_in_progress())
+    if (!iso_auto_restore_pending || shooting_in_progress())
         return;
-    burst_iso_restore_pending = 0;
-    if (get_iso_mode_prop() == burst_iso_restore_set)
-        set_iso_mode_prop(burst_iso_restore_mode);
+    iso_auto_restore_pending = 0;
+    if (get_iso_mode_prop() == iso_auto_restore_set)
+        set_iso_mode_prop(iso_auto_restore_mode);
 }
 
 /*---------------------------------------------------------------------------------------------------
@@ -208,12 +198,14 @@ void capt_seq_expo_override_c(void)
     enabled[EXPO_TV] = is_tv_override_enabled;
     enabled[EXPO_AV] = is_av_override_enabled;
     enabled[EXPO_SV] = is_iso_override_enabled;
-    burst_iso_next = 0;
-    burst_iso_apply = 0;
+    iso_user_mode = get_iso_mode_prop();
+    iso_mode_fixed = 0;
+    iso_gain_pending = 0;
     expo_override_snapshot();
     extern void shooting_expo_param_override_thumb(void);
     shooting_expo_param_override_thumb();
     expo_override_keep_changes(1, enabled);
+    iso_override_to_fixed_mode();
 }
 
 // called by the copied ExpDrv set-exposure function sub_e029fa16 before it reads the message:
@@ -227,7 +219,7 @@ void expdrv_apply_overrides(short *msg)
         expo_override[EXPO_AV].value = clamp_av96_to_lens(expo_override[EXPO_AV].value);
         msg[2] = expo_override[EXPO_AV].value;
     }
-    burst_iso_apply_gain(msg);
+    iso_gain_apply(msg);
 }
 
 extern int apex2us(int apex_tv);
@@ -274,9 +266,11 @@ static void fix_exif_overrides(char **shot)
 // so keep what CHDK set.
 void capt_seq_raw_hook_c(void)
 {
-    burst_iso_before_hook();
+    // let shooting_set_sv96 see the user's ISO mode again, not the one set for this frame
+    if (iso_mode_fixed)
+        set_iso_mode_prop(iso_user_mode);
     expo_override_snapshot();
     capt_seq_hook_raw_here();
     expo_override_keep_changes(0, 0);
-    burst_iso_after_hook();
+    iso_override_to_fixed_mode();
 }

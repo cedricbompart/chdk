@@ -103,6 +103,12 @@ Exposure overrides by scenario (all in sub/expo_override.c):
   EXIF, CR2 and DNG of each frame  works       works         works
   manual lens (no contacts)        -           not tested    -
 Av is clamped to the lens range; a lens without contacts is not clamped.
+CHDK ISO below 100 is raised to 100 (CAM_MIN_ISO_OVERRIDE): lower values
+leave the sensor at ISO 100 while the EXIF and DNG say the lower value.
+Known limitation: the first frame of a CHDK ISO override keeps the black
+level of the ISO set before it (about 2048 from ISO 320 up, 511 at ISO
+100/200). The DNG black level is measured, so the image is right; the
+frame loses about 0.15 stop of highlight headroom.
 
 ---- Memory browser and MMU ----
 Memory map, from the runtime MMU tables (MMU_MAP.CSV, GM1.01A):

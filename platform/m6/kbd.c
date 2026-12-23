@@ -139,7 +139,7 @@ void my_kbd_read_keys() {
 		kbd_new_state[1] &= ~SHOOT_FULL_BIT;
 	}
 
-	burst_iso_restore();
+	iso_auto_restore();
 	kbd_status = kbd_process();
 
 	if (kbd_status) {
