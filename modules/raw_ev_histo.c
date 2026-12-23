@@ -12,7 +12,10 @@
 
 int running = 0;
 
-#define EV_MAX14    104     // Max # of slots for 14 bit cameras.
+// Max # of slots for 14 bit cameras. init_r2h makes one bucket per 1/9 stop, but in the darkest
+// stops (edges below raw level 13) a 1/9 stop is under one raw level and 21 edges merge; plus one
+// bucket below black
+#define EV_MAX14    (9 * 14 - 20)   // 106
 #define BH          31      // Height of histogram area drawn on screen
 
 typedef struct
@@ -36,6 +39,7 @@ raw_histo rh;
 
 unsigned char* r2h = 0;
 int last_black_level;
+int last_white_level;
 char last_playback_img[9];
 char last_playback_file[65];
 int histo_ready = 0;
@@ -243,7 +247,7 @@ static void init_r2h()
 {
     if (r2h == 0)
     {
-        r2h = malloc(camera_sensor.white_level + 1);
+        r2h = malloc(1 << camera_sensor.bits_per_pixel);    // every raw value: white_level can change per shot
     }
 
     if (r2h != 0)
@@ -272,6 +276,7 @@ static void init_r2h()
             rh.ev_mark_cnt += 1;
         } while (s > 0);
         memset(r2h, h, camera_sensor.black_level+1);
+        memset(r2h + camera_sensor.white_level + 1, 0, (1 << camera_sensor.bits_per_pixel) - camera_sensor.white_level - 1);
         rh.ev_max = h + 1;
     }
 }
@@ -298,9 +303,10 @@ void build_raw_ev_histo()
     {
         int x, y, x0, x1, y0, y1;
 
-        if ((r2h == 0) || (camera_sensor.black_level != last_black_level))
+        if ((r2h == 0) || (camera_sensor.black_level != last_black_level) || (camera_sensor.white_level != last_white_level))
         {
             last_black_level = camera_sensor.black_level;   // Some cameras can change black level based on ISO and Tv
+            last_white_level = camera_sensor.white_level;   // and white level based on ISO
             init_r2h();
         }
 
