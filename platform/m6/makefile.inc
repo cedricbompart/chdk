@@ -6,9 +6,9 @@ PLATFORMOS=dryos
 PLATFORMOSVER=59
 DIGIC = 70
 
-# values for ARAM, as on the G7X II (same values in the M6 firmware):
+# values for ARAM, as on the G7X II (same values in this firmware):
 # AdditionAgentRAM_FW @0xe03a5183 loads to 0x006ce000 and limits the size to 0x22000;
-# finsig misses them because the M6 compares the size as 64 bit
+# finsig misses them because this firmware compares the size as 64 bit
 ARAM_HEAP_START=0x006ce000
 ARAM_HEAP_SIZE=0x00022000
 
@@ -16,7 +16,7 @@ ARAM_HEAP_SIZE=0x00022000
 override OPT_ARAM_MALLOC=1
 override OPT_CHDK_IN_ARAM=
 
-# No EXMEM heap on the M6 (unlike the G7X II): a 4 MB pool 0 block taken at startup breaks the firmware's
+# No EXMEM heap (unlike the G7X II): a 4 MB pool 0 block taken at startup breaks the firmware's
 # EXMEM_PIPELINE (type 0x13) placement check -> ASSERT ExMemMan.c line 1267 (0x4f3, @0xe00746d0) on half press
 
 MEMBASEADDR=0x8000

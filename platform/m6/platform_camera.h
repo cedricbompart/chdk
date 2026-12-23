@@ -1,7 +1,7 @@
 /**
- * Camera - M6 - platform_camera.h
+ * platform_camera.h
  *
- * This file contains the various settings values specific to the EOS M6 camera.
+ * This file contains the various settings values specific to this camera.
  * This file is referenced via the 'include/camera.h' file and should not be loaded directly.
  *
  * If adding a new settings value put a suitable default in 'include/camera.h',
@@ -64,8 +64,8 @@
 #define cam_CalibrationIlluminant1        17 // Standard light A
 #define cam_CalibrationIlluminant2        21 // D65
 
-// Adobe DNG converter profile, shared by the EOS M5, M6 and M100 (same 24 MP sensor).
-// CAM_COLORMATRIX2 (D65) checked against LibRaw's Adobe table for the "EOS M6":
+// Adobe DNG converter profile, shared with the EOS M5 and M100 (same 24 MP sensor).
+// CAM_COLORMATRIX2 (D65) checked against LibRaw's Adobe table for this camera:
 //   { 8532,-701,-1167,-4095,11879,2508,-797,2424,7010 }
 // CAM_COLORMATRIX1 and the forward matrices are taken from the same profile (M100 port), not independently checked
 #define CAM_COLORMATRIX1 \

@@ -56,12 +56,12 @@ static void spytask_on_power_on(long ua, long ub, long uc, long ud, long ue, lon
 
 void CreateTask_spytask()
 {
-    // The flag values differ from the M100: both firmwares get the same wake-up source bits from the sub-CPU
-    // (command 0x81), but sub_e007006e maps them to other flags (M100: sub_e00511e6 -> 0x9cbc).
-    //   source bit 4, lens on/off:          M100 0x80000,  M6 0x400000
-    //   source bit 6, battery (+card) door: M100 0x200000, M6 0x1000000
-    //   source bit 7, card door:            M100 0x400000, not tested on the M6 (one door for battery and card)
-    //   (other M6 values: 0x8000000 on/off button, 0x10000000 playback, 0x4000000 wifi button)
+    // Startup word values (sub_e007006e maps the wake-up source bits from the sub-CPU, command 0x81):
+    //   source bit 4, lens on/off:          0x400000  (M100: 0x80000)
+    //   source bit 6, battery (+card) door: 0x1000000 (M100: 0x200000)
+    //   source bit 7, card door:            not tested (one door for battery and card; M100: 0x400000)
+    //   other values: 0x8000000 on/off button, 0x10000000 playback, 0x4000000 wifi button
+    // The M100 maps the same source bits to other flags (sub_e00511e6 -> 0x9cbc).
     switch (STARTUP_MODE) {
     case 0x400000:
     case 0x1000000: {
@@ -128,7 +128,7 @@ void __attribute__((naked,noinline)) CreateTask_my() {
 // While a PTP session is active, FsIoNotify passes file create/delete events to FileMan.c callbacks
 // (registered @0xe05055d0, removed from PtpFromCobj.c), which expect Canon image file names in A/DCIM.
 // Called from task_FsIoNotifyTask_my with the message; returns 1 to skip it.
-// M6 message layout: short name at msg+4, long name pointer at msg+0x6c (G7X II: +0x5c),
+// Message layout: short name at msg+4, long name pointer at msg+0x6c (G7X II: +0x5c),
 // the firmware frees the long name after the callbacks (@0xe01bb84a), so we must free it when skipping.
 int check_fsio_skip(char* msg)
 {

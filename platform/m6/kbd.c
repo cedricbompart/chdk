@@ -44,6 +44,8 @@ long kbd_new_state[3] = { 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF };
 long kbd_prev_state[3] = { 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF };
 long kbd_mod_state[3] = { 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF };
 
+// "Found @" lines from finsig: the firmware key table entry; "levent" there is the event code in that
+// table, not an ID in the logical event table (levent_table 0xe06b81a4, e.g. PressRightButton 0x81c)
 KeyMap keymap[] = {
 		{ 0, KEY_PLAYBACK,        0x00000002 }, // Found @0xe05e4cdc, levent 0x101 (uses inverted logic in physw_status)
 		{ 0, KEY_WIFI,            0x00000004 }, // Found @0xe05e4ce4, levent 0x103 (uses inverted logic in physw_status)
@@ -53,8 +55,8 @@ KeyMap keymap[] = {
 		{ 1, KEY_RIGHT,           0x00000400 }, // Found @0xe05e4d34, levent 0x09
 		{ 1, KEY_LEFT,            0x00000800 }, // Found @0xe05e4d3c, levent 0x08
 		{ 1, KEY_SET,             0x00001000 }, // Found @0xe05e4d44, levent 0x0a
-		// no KEY_ERASE: the firmware table has Erase at word 1 0x8000 (@0xe05e4d5c, levent 0x0b), but the M6
-		// has no Erase button (Erase is the Down key) and pressing Down sets only 0x200 (ubtest.bas)
+		// no KEY_ERASE: the firmware table has Erase at word 1 0x8000 (@0xe05e4d5c, levent 0x0b), but the
+		// camera has no Erase button (Erase is the Down key) and pressing Down sets only 0x200 (ubtest.bas)
 		{ 1, KEY_SHOOT_FULL,      SHOOT_BITS },     // from the shutter GPIOs, see above
 		{ 1, KEY_SHOOT_FULL_ONLY, SHOOT_FULL_BIT },
 		{ 1, KEY_SHOOT_HALF,      SHOOT_HALF_BIT },

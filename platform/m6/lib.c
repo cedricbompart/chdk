@@ -4,6 +4,17 @@
 
 #include "lib.h"
 
+// fixed in BmpDDev.c: buffers 0x7fe80000/0x7fd00000 (@0xe0110abe), opacity 0x7fc40000 if the buffer is 0x7fe80000,
+// else 0x7fb80000 (@0xe0110996). The firmware's runtime pointer pair (finsig bitmap_buffer 0xc6fc) is IGNOREd in stubs_min.S
+char *bitmap_buffer[2] = { (char*) 0x7FE80000, (char*) 0x7FD00000 };
+void *opacity_buffer[2] = { (void*) 0x7FC40000, (void*) 0x7FB80000 };
+
+int display_needs_refresh = 0;
+
+unsigned char* chdk_rgba = NULL;
+
+int bm_h = CB_H;
+
 void shutdown_soft() {
 	// find_levent -full PRIMARY.BIN 0xe0000000 | grep -i PowerLever
 	_PostLogicalEventForNotPowerType(0x1014, 2); // PowerLeverOff
@@ -63,35 +74,6 @@ char* hook_raw_image_addr() {
 		return current_raw_addr;
 	}
 	return (char*) 0x48c57740; // TODO
-}
-
-// Run SetCurrentCaptureModeType_FW (0xe0369f1f) in the CtrlSrv task instead of the caller's task (the kbd task,
-// which replaces PhySw). Called from there, set_capture_mode hung inside the firmware mode change (ModChgPre)
-// when a change came while the previous one was still being finished; CtrlSrv then stopped and its message pool
-// ran out (ASSERT CtrlSrv.c 1104), or the LiveImage.c pool did (data abort in SsgPeriodTask). CtrlSrv runs the
-// firmware's own mode change steps, so a request queued there runs after the steps already queued.
-// 0xe035fe9e(func, arg) posts {2, func, arg} to CtrlSrv (as EdetSBJTask does @0xe0417012); task_CtrlSrv
-// (0xe035f893) calls func(arg) @0xe035f8b6.
-// This makes set_capture_mode asynchronous: it returns before the mode has changed, and a request
-// made while a change is in progress is dropped.
-// The setter starts the change itself (0xe036905e -> 0xe03687f6 sets [0xca44+0x1c]) when the UI is in rec,
-// and the CptMod:SepEvnt handler (0xe03696f0) clears it at the end. The UI drops shutter events sent
-// meanwhile, so kbd.c holds CHDK presses while capture_mode_busy().
-static volatile unsigned capmode_posted, capmode_done;  // written only by the kbd task / CtrlSrv
-
-static void set_capture_mode_ctrlsrv(int mode) {
-    ((void (*)(int))0xe0369f1f)(mode);
-    capmode_done++;
-}
-
-void _SetCurrentCaptureModeType(int mode) {
-    capmode_posted++;
-    ((void (*)(void *, int))0xe035fe9f)((void *)set_capture_mode_ctrlsrv, mode);
-}
-
-// a requested capture mode change is queued or in progress; getter 0xe0369561 returns [0xca44+0x1c]
-int capture_mode_busy(void) {
-    return capmode_posted != capmode_done || ((int (*)(void))0xe0369561)();
 }
 
 /**

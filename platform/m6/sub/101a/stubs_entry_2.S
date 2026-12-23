@@ -43,8 +43,26 @@ NHSTUB(Restart,                             NULL_SUB)
 NHSTUB(TurnOffBackLight,                    NULL_SUB)
 NHSTUB(TurnOnBackLight,                     NULL_SUB)
 
-// SetCurrentCaptureModeType_FW (0xe0369f1f) is run in the CtrlSrv task, see _SetCurrentCaptureModeType in lib.c
+// SetCurrentCaptureModeType_FW is run in the CtrlSrv task, see _SetCurrentCaptureModeType in shooting.c
 IGNORE(SetCurrentCaptureModeType)
+NHSTUB(SetCurrentCaptureModeType_FW,        0xe0369f1f)
+// posts {2, func, arg} to CtrlSrv (as EdetSBJTask does @0xe0417012); task_CtrlSrv (0xe035f893) calls func(arg) @0xe035f8b6
+NHSTUB(PostCallToCtrlSrv,                   0xe035fe9f)
+// returns [0xca44+0x1c]: set by the capture mode setter in rec (0xe036905e -> 0xe03687f6),
+// cleared by the CptMod:SepEvnt handler (0xe03696f0) at the end of the change
+NHSTUB(IsCaptureModeChanging,               0xe0369561)
+
+// exposure overrides (sub/expo_override.c)
+// PropertyCase.c: set a property in a property instance (inst, id, buf, size), as the capture function does
+NHSTUB(PropCaseInstSet,                     0xe036b47b)
+// ISO of the 1/3 stop band holding sv96 (table 0xe06b3c0c, ISO 10..64000)
+NHSTUB(IsoFromSv96,                         0xe024e7cd)
+// Sv96 of an ISO (sv96, sv96_2, a, b, iso); returns 0 if the ISO is in the table at 0xe06b3d44
+NHSTUB(Sv96FromIso,                         0xe024e85b)
+// Sensitive.c: builds the sensor gain from PROPCASE_ISO_MODE (sub_e02fad2c), analog part capped, rest to BrtCrct
+NHSTUB(ApplyIsoModeGain,                    0xe02fb03f)
+// (open_av96, close_av96) of the lens at its current zoom, from the cached lens status (0x20142c), memcpy only
+NHSTUB(GetUsableAvRange,                    0xe0305cdd)
 
 // not found by finsig; created @0xe01bb946 ("FsIoNotifyTask", FsIoNotify.c)
 DEF(task_FsIoNotifyTask,                    0xe01bb861)

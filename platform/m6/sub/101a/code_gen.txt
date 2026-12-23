@@ -1,4 +1,4 @@
-// code_gen2 recipe for the EOS M6 GM1.01A, modelled on platform/g7x2/sub/120a/code_gen.txt
+// code_gen2 recipe for GM1.01A, modelled on platform/g7x2/sub/120a/code_gen.txt
 // run from this directory: ../../../../tools/code_gen2 0xe0000000 code_gen.txt PRIMARY.BIN
 
 //-------------------------- BOOT.C ---------------------------------------------------------------
@@ -102,7 +102,7 @@ FW 2
             "skip:\n"                               // +
 
 <<<
-// IsNormalCameraMode_FW and sub_e007a2c6 (returns 1): no startup checks to remove on the M6
+// IsNormalCameraMode_FW and sub_e007a2c6 (returns 1): no startup checks to remove here
 FW 7
 PATCHSUB ref=0 name=task_Startup_my
 FW $

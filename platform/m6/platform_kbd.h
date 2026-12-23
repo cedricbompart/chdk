@@ -16,9 +16,9 @@
 #define HOTSHOE_FLAG        0x00010000 // Found @0xe05e4dc4, levent 0x304
 #define HOTSHOE_IDX         2
 
-// handwrittten
+// handwritten
 #define KEYS_INV0  (0x00000006)
-// keys CHDK can block from the firmware, from the keymap (firmware key table 0xe05e4cdc);
+// keys CHDK can block from the firmware, from the keymap (firmware key table 0xe05e4cd4);
 // the shutter is not in physw, it is overridden through the release task (kbd.c)
 #define KEYS_MASK0 (0x00000004) // wifi; playback (0x2) is left to the firmware, so it switches play/rec in ALT mode too
 #define KEYS_MASK1 (0x00001f80) // menu, up, down, right, left, set

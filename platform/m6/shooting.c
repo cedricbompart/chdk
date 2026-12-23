@@ -167,3 +167,38 @@ long get_target_dir_num()
     return 0;
 }
 #endif
+
+/*
+ * Capture mode changes (set_capture_mode)
+ *
+ * SetCurrentCaptureModeType_FW runs in the CtrlSrv task instead of the caller's task (the kbd task,
+ * which replaces PhySw). Called from there, set_capture_mode hung inside the firmware mode change
+ * (ModChgPre) when a change came while the previous one was still being finished; CtrlSrv then stopped
+ * and its message pool ran out (ASSERT CtrlSrv.c 1104), or the LiveImage.c pool did (data abort in
+ * SsgPeriodTask). CtrlSrv runs the firmware's own mode change steps, so a request queued there runs
+ * after the steps already queued.
+ * This makes set_capture_mode asynchronous: it returns before the mode has changed, and a request
+ * made while a change is in progress is dropped.
+ * The UI drops shutter events sent while a change runs, so kbd.c holds CHDK presses while
+ * capture_mode_busy().
+ */
+extern void _SetCurrentCaptureModeType_FW(int mode);
+extern void _PostCallToCtrlSrv(void (*func)(int), int arg);
+extern int _IsCaptureModeChanging(void);
+
+static volatile unsigned capmode_posted, capmode_done;  // written only by the kbd task / CtrlSrv
+
+static void set_capture_mode_ctrlsrv(int mode) {
+    _SetCurrentCaptureModeType_FW(mode);
+    capmode_done++;
+}
+
+void _SetCurrentCaptureModeType(int mode) {
+    capmode_posted++;
+    _PostCallToCtrlSrv(set_capture_mode_ctrlsrv, mode);
+}
+
+// a requested capture mode change is still queued in CtrlSrv or in progress in the firmware
+int capture_mode_busy(void) {
+    return capmode_posted != capmode_done || _IsCaptureModeChanging();
+}

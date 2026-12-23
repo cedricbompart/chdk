@@ -1,7 +1,7 @@
 
 *** Build Information ***
 CHDK for m6 fw:101a PID:12997 
-build:1.7.0-0 date:Wed, 16 Dec 2026 11:55:20 +0000
+build:1.7.0-0 date:Wed, 16 Dec 2026 12:47:25 +0000
 
 *** Camera specific notes ***
 ---- EOS M6 ----
@@ -32,8 +32,11 @@ works:
 - burst DNG: 10 frames in Continuous L, about 0.7 fps
 - Tv override: 1/500 and 80 s (extended range beyond 64 s), also
   recorded in the JPEG EXIF
-- Tv, Av and ISO bracketing in Continuous L, with a fixed ISO: the
-  JPEG EXIF, CR2 and DNG show each frame's exposure
+- Tv, Av and ISO bracketing in Continuous L: the JPEG EXIF, CR2 and
+  DNG show each frame's exposure. ISO bracketing works with a fixed or
+  an Auto ISO, and the ISO setting is back afterwards
+- ISO override from the CHDK menu in Continuous L, with a fixed ISO
+  (with an Auto ISO it takes the same path, not tested on its own)
 - CHDK Av is clamped to the lens's aperture range at its current zoom
   (EF-M 18-55mm at 18 mm: f/3.7 to f/22), so the image and its EXIF
   and DNG show the aperture actually used. Lenses without contacts are
@@ -69,12 +72,43 @@ known issues:
   a change requested during another change is ignored
 
 not tested yet:
-- Av override, and the ISO override from the CHDK menu
+- Av override, and the ISO override from the CHDK menu in P mode
 - Av clamp with a manual lens (no contacts) and at other zoom positions
-- ISO bracketing with Auto ISO, where Canon meters each frame itself
 - long exposure noise reduction (dark frame) control
 - dials and other keys, movie modes and settings, FI2
 - PTP (chdkptp), edge detection and zebra on an HDMI display
+
+---- Where things are in the port ----
+sub/101a/code_gen.txt  recipe for the copied firmware code (boot.c and
+                       capt_seq.c are generated from it; edit the
+                       recipe and the *_hdr.c files, never the output)
+sub/boot_hdr.c         startup: CreateTask hook and the tasks it
+                       replaces, start after a door or lens wake,
+                       FsIoNotify fix for non Canon files in A/DCIM
+sub/capt_seq_hdr.c     capture sequence: raw buffer address, and the
+                       register-saving wrappers of the capture hooks
+sub/expo_override.c    Tv, Av and ISO overrides and bracketing, EXIF
+                       and DNG of each frame (overview at the top)
+sub/101a/stubs_entry_2.S  firmware functions found by hand, with the
+                       evidence for each
+kbd.c                  keys and shutter (from the release switch GPIOs)
+shooting.c             ISO/Tv/Av tables (generated, see
+                       .m6-scripts/gen_expo_tables.py), capture mode
+                       list, set_capture_mode through CtrlSrv
+lib.c                  display, overlay, viewport sizes, LEDs, raw
+                       buffer fallback
+main.c, wrappers.c     focal length, battery, lens and focus wrappers
+
+Exposure overrides by scenario (all in sub/expo_override.c):
+  scenario                         Tv          Av            ISO
+  single shot, script              works       not tested    works
+  single shot, menu override       works       not tested    not tested in P
+  burst, menu override             works       not tested    works (fixed ISO;
+                                                             Auto not tested)
+  burst, bracketing                works       works         works (fixed or Auto)
+  EXIF, CR2 and DNG of each frame  works       works         works
+  manual lens (no contacts)        -           not tested    -
+Av is clamped to the lens range; a lens without contacts is not clamped.
 
 ---- Memory browser and MMU ----
 Memory map, from the runtime MMU tables (MMU_MAP.CSV, GM1.01A):
