@@ -39,3 +39,8 @@ FI2FLAGS=W
 # draw YUV directly into the firmware bitmap buffers, as the 2022 overlays did
 # (trunk defaults DIGIC 6+ to RGBA, but this port has no RGBA layer hook yet)
 CAM_DRAW_YUV=1
+
+# DIGIC 7 has a dual-issue Cortex-A9: tune for it and let GCC run the second
+# instruction scheduling pass (-fno-schedule-insns2 is only a legacy workaround)
+CFLAGS+=-mtune=cortex-a9
+OPT_SCHEDULE_INSNS2=1
