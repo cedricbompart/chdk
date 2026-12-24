@@ -2,7 +2,7 @@
 // Dancing bits data for encoding diskboot.bin file
 // Used by dancingbits.c and finsig_dryos.c
 
-#define VITALY 18
+#define VITALY 19
 unsigned char _chr_[VITALY][8] = {
 									{ 4,6,1,0,7,2,5,3 }, // original flavor
 									{ 5,3,6,1,2,7,0,4 }, // nacho cheese sx200is, ixus100_sd780, ixu95_sd1200, a1100, d10
@@ -22,5 +22,6 @@ unsigned char _chr_[VITALY][8] = {
 									{ 1,3,7,4,5,6,0,2 }, // ixus175_elph180, sx420is (dryos r58)
 									{ 4,7,5,6,1,3,2,0 }, // sx430is (dryos r59)
 									{ 0,7,4,2,6,5,1,3 }, // m100 (dryos r59)
+									{ 3,2,1,5,4,0,6,7 }, // m6 (dryos r59)
 								};
 

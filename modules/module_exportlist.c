@@ -337,6 +337,7 @@
 
             get_focal_length
             get_effective_focal_length
+            get_lens_name
 
             get_flash_params_count
             get_parameter_size

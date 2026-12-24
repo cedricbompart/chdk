@@ -1137,7 +1137,7 @@ int shooting_mode_chdk2canon(int hackmode)
 	unsigned i;
 	for (i=0; i < MODESCNT; i++)
     {
-		if (modemap[i].hackmode == hackmode)
+		if ((modemap[i].hackmode & MODE_SHOOTING_MASK) == hackmode)
 			return modemap[i].canonmode;
 	}
 	return -1; // 0 is a valid mode on old cameras!

@@ -171,6 +171,7 @@ typedef struct
     } props;
 
     int rombaseaddr, maxramaddr, memisosize;
+    int minramaddr;             // lowest readable RAM address
     int cam_uncached_bit, exmem;
     int text_start, data_start, bss_start, bss_end;     // Link values (used for debug)
     int tick_count_offset;      // get_tick_count value at which the clock ticks over 1 second

@@ -185,6 +185,37 @@ static int raw_savefile(char *rawadr, char *altrawadr) {
     return ret;
 }
 
+#if defined(CAM_CALC_BLACK_LEVEL)
+// Black level = rounded mean of the masked left border: 16 columns on 128 row pairs spread
+// down the sensor, so all four CFA channels count equally.
+// One pixel's noise reaches ~250 at high ISO; 4096 samples bring the mean within a few units,
+// and spreading them over the rows averages out row noise. Sampling starts below the masked
+// top rows, which read high.
+#define BLACK_LEVEL_X0      4
+#define BLACK_LEVEL_COLS    16
+#define BLACK_LEVEL_PAIRS   128
+
+#if CAM_ACTIVE_AREA_X1 < BLACK_LEVEL_X0 + BLACK_LEVEL_COLS
+#error "CAM_CALC_BLACK_LEVEL needs a masked left border of at least 20 columns"
+#endif
+
+static int black_level_from_border(void)
+{
+    int y0 = camera_sensor.active_area.y1;
+    int span = camera_sensor.raw_rows - y0 - 2;
+    int sum = 0;
+    int p, x;
+    for (p = 0; p < BLACK_LEVEL_PAIRS; p++)
+    {
+        int y = (y0 + p * span / BLACK_LEVEL_PAIRS) & ~1;
+        for (x = BLACK_LEVEL_X0; x < BLACK_LEVEL_X0 + BLACK_LEVEL_COLS; x++)
+            sum += get_raw_pixel(x, y) + get_raw_pixel(x, y + 1);
+    }
+    int n = 2 * BLACK_LEVEL_COLS * BLACK_LEVEL_PAIRS;
+    return (sum + n / 2) / n;
+}
+#endif
+
 // processing done when raw hook runs available
 void raw_process(void)
 {
@@ -193,15 +224,14 @@ void raw_process(void)
     char *altrawadr = get_alt_raw_image_addr();
 
 #if defined(CAM_CALC_BLACK_LEVEL)
-    int v1 = get_raw_pixel(4, 4);
-    int v2 = get_raw_pixel(4, 5);
-    int v3 = get_raw_pixel(5, 4);
-    int v4 = get_raw_pixel(5, 5);
-    int raw_calc_black_level = (v1 + v2 + v3 + v4) / 4;
+    int raw_calc_black_level = black_level_from_border();
     if (raw_calc_black_level > CAM_BLACK_LEVEL * 2)
         camera_sensor.black_level = raw_calc_black_level;
     else
         camera_sensor.black_level = CAM_BLACK_LEVEL;
+#endif
+#if defined(CAM_CALC_WHITE_LEVEL)
+    camera_sensor.white_level = camera_white_level(camera_sensor.black_level);
 #endif
 
     if ((conf.save_raw && conf.dng_raw && is_raw_enabled()) 

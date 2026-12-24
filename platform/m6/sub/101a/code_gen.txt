@@ -1,0 +1,308 @@
+// code_gen2 recipe for GM1.01A, modelled on platform/g7x2/sub/120a/code_gen.txt
+// run from this directory: ../../../../tools/code_gen2 0xe0000000 code_gen.txt PRIMARY.BIN
+
+//-------------------------- BOOT.C ---------------------------------------------------------------
+
+FILE boot.c
+
+>>> file=../boot_hdr.c
+
+FUNC start=0xe0020011 length=65 name=boot
+ASM
+>>>
+            "    mrc     p15, #0, r0, c0, c0, #5\n"
+            "    ands    r0, #0xf\n"
+            "    beq     loc_boot\n" // let core0 boot
+            "    adr     r0, loc_boot\n"
+            "    orr     r0, #1\n"
+            "    bl      sub_e05455b8\n" // park core1 then continue at r0 (waits for two wakeups)
+            "loc_boot:\n"
+
+<<<
+FW 10
+PATCHSUB ref=0
+SKIP 3
+FW 42
+>>>
+
+            // Install CreateTask patch
+            // use half words in case source or destination not word aligned
+            "    adr     r0, patch_CreateTask\n"    // src: Patch data
+            "    ldr     r1, =hook_CreateTask\n"    // dest: Address to patch
+            "    add     r2, r0, #10\n"             // 2.5 words, hook_CreateTask is not word aligned
+            "patch_hook_loop:\n"
+            "    ldrh    r3, [r0],#2\n"
+            "    strh    r3, [r1],#2\n"
+            "    cmp     r0,r2\n"
+            "    blo     patch_hook_loop\n"
+
+<<<
+FW 6
+REM -
+REM -
+REM -
+>>>
+            "    b       loc_e0020032\n" // +
+
+            // CreateTask patch, must be aligned as the original (2 mod 4)
+            "    .align  2\n"
+            "    .short  0\n" // added for alignment
+            "patch_CreateTask:\n"
+            "    ldr.w   pc, _createtask_my\n"      // Do jump to absolute address CreateTask_my
+            "    .short  0\n" // literal must be word aligned
+            "_createtask_my:\n"
+            "    .long   CreateTask_my + 1\n"       // has to be a thumb address
+            "    .align  1\n"
+<<<
+ENDASM
+ENDFUNC
+
+// heap setup, starts DryOS with sub_e00202e0 as user init
+FUNC ref=0 length=81
+ASM
+FW
+>>>
+#if defined(CHDK_NOT_IN_CANON_HEAP)
+<<<
+FW
+>>>
+#else
+            "    ldr     r0, =new_sa\n"             // +
+            "    ldr     r0, [r0]\n"                // +
+            "    add     r0, #7\n"                  // +
+#endif
+<<<
+FW $-4
+PATCHSUB ref=0
+FW $
+ENDASM
+ENDFUNC
+
+FUNC ref=0 length=47
+ASM
+FW $-1
+PATCHSUB ref=0
+ENDASM
+ENDFUNC
+
+FUNC ref=0 length=23
+ASM
+FW 3
+>>>
+
+            "    mrc     p15, #0, r0, c0, c0, #5\n" // +
+            "    ands    r0, r0, #0xf\n"            // +
+            "    bne     skip\n"                    // + to be on the safe side, skip this with core1
+            "    movs    r0, #1\n"                  // +
+            "    bl      sub_e0523d72\n"            // + unblock core1 (needs to be done twice)
+
+<<<
+FW 2
+>>>
+            "skip:\n"                               // +
+
+<<<
+// IsNormalCameraMode_FW and sub_e007a2c6 (returns 1): no startup checks to remove here
+FW 7
+PATCHSUB ref=0 name=task_Startup_my
+FW $
+ENDASM
+ENDFUNC
+
+FUNC ref=0 length=34
+ASM
+FW 13
+REM "- diskboot"
+>>>
+            "    bl      sub_e04b3f3a\n" // + switch off the SD card instead of exec'ing diskboot (as the M100 port)
+<<<
+FW 7
+PATCHSUB ref=0 comment="-> taskcreate_physw"
+>>>
+            "    BL      CreateTask_spytask\n"  // +
+<<<
+FW $-1
+BSUB
+ENDASM
+ENDFUNC
+
+// taskcreate_physw
+FUNC ref=0 length=19
+ASM
+FW 9
+PATCHSUB name=mykbd_task
+FW
+PATCHVAL value=13 comment="Increase stack size"
+FW $-1
+PATCHSUB ref=0 comment="-> create the PhySw_ReleaseSw task"
+ENDASM
+ENDFUNC
+
+// creates the PhySw_ReleaseSw task (CreateTaskStrictly_alt, not caught by the CreateTask hook)
+FUNC ref=0 length=26
+ASM
+FW 6
+PATCHSUB name=task_PhySw_ReleaseSw_my
+FW $
+ENDASM
+ENDFUNC
+
+// shutter release switch task: messages 1/2 come from the shutter GPIO interrupts, 3 polls the GPIOs
+// releasesw_filter (kbd.c) swallows them while CHDK overrides the keys (ALT mode, scripts), as on the M100
+FUNC sig=task_PhySw_ReleaseSw length=63 name=task_PhySw_ReleaseSw_my
+ASM
+FW 14
+>>>
+            "    bl      releasesw_filter\n" // + returns 0 (no action) while CHDK overrides the keys
+<<<
+FW $
+ENDASM
+ENDFUNC
+
+FUNC sig=task_InitFileModules length=18 name=init_file_modules_task
+ASM
+FW 11
+>>>
+            "    BL      core_spytask_can_start\n" // + CHDK: Set "it's-safe-to-start" flag for spytask
+<<<
+FW $
+ENDASM
+ENDFUNC
+
+FUNC sig=task_FsIoNotifyTask length=20 name=task_FsIoNotifyTask_my
+ASM
+FW $-2
+>>>
+            "    bl      check_fsio_skip\n" // +
+            "    cbnz    r0, loc_skip\n"    // +
+            "    ldr     r0, [sp]\n"        // +
+<<<
+FW
+>>>
+            "loc_skip:\n"                   // +
+<<<
+FW $
+ENDASM
+ENDFUNC
+
+ENDFILE
+
+//-------------------------- CAPT_SEQ.C ---------------------------------------------------------------
+
+FILE capt_seq.c
+
+>>> file=../capt_seq_hdr.c
+
+// message types 0 and 1 both end up in the main capture function sub_e004d9da (SsStandardCaptureSeq.c)
+//   0 -> sub_e0042d2e -> sub_e004d9da
+//   1 -> sub_e0042ca0 ("CaptCtrl:Quick") -> sub_e0042b50 ("CaptCtrl:ExecCapt") -> sub_e004d9da
+FUNC sig=task_CaptSeq length=207 name=capt_seq_task
+ASM
+FW 34
+SKIP 6
+>>>
+            "loc_e0038534:\n"                      // label lost by SKIP
+<<<
+FW 3
+>>>
+            "    bl      capt_seq_expo_override\n" // + override, keeps the Tv, Av and Sv it sets
+<<<
+FW 4
+PATCHSUB ref=0 comment="-> main capture, remote hook, raw hook"
+FW 2
+PATCHSUB ref=1 comment="-> main capture, remote hook, raw hook (via CaptCtrl:ExecCapt)"
+FW $-13
+>>>
+            "    bl      capt_seq_hook_set_nr\n" // + dark frame control
+<<<
+FW $
+ENDASM
+ENDFUNC
+
+FUNC ref=0 length=20
+ASM
+FW 13
+PATCHSUB ref=0
+FW $
+ENDASM
+ENDFUNC
+
+FUNC ref=1 length=57
+ASM
+FW 43
+PATCHSUB ref=1
+FW $
+ENDASM
+ENDFUNC
+
+FUNC ref=1 length=126
+ASM
+FW 116
+PATCHSUB
+FW $
+ENDASM
+ENDFUNC
+
+// main capture function, 363 entries (as code_gen2 counts them) with a literal pool of 40 entries after the 288th
+FUNC ref=0 length=363
+ASM
+FW 149
+>>>
+            "    bl      wait_until_remote_button_is_released\n" // + remote hook
+<<<
+FW 119
+>>>
+            "    mov     r0, r4\n"                       // + shot info
+            "    bl      capt_seq_raw_addr_init\n"     // + raw buffer address of this shot (info+0x40)
+            "    bl      capt_seq_raw_hook\n"    // + raw hook, keeps a Tv, Av or Sv set during it (bracketing)
+<<<
+FW 20
+SKIP 40
+FW $
+ENDASM
+ENDFUNC
+
+// exposure drive task, copied so that the shutter function in Shutter.c calls CHDK's apex2us (CAM_EXT_TV_RANGE)
+//   task_ExpDrv -> sub_e029fa16 (set exposure, = G7X II sub_e02cd9ee) -> sub_e02eda40 (Shutter.c, = G7X II sub_e0072240) -> apex2us
+FUNC sig=task_ExpDrv length=539 name=exp_drv_task
+ASM
+FW 107
+BSUB
+FW 218
+PATCHSUB ref=0
+FW 3
+SKIP 21
+>>>
+            "loc_e02a3058:\n"                      // label lost by SKIP
+<<<
+FW $
+ENDASM
+ENDFUNC
+
+FUNC ref=0 length=96
+ASM
+FW 6
+>>>
+            "    mov     r0, r4\n"                       // + exposure message: +4 Av, +6 Tv
+            "    bl      expdrv_apply_overrides\n"       // + put CHDK Av and Sv into the message before they are used
+<<<
+FW 34
+PATCHSUB ref=0
+FW 53
+BSUB
+FW $
+ENDASM
+ENDFUNC
+
+FUNC ref=0 length=23
+ASM
+FW 22
+PATCHSUB name=shutter_apex2us
+>>>
+            "    ldr     pc, =0xe02eda7f\n" // Continue in firmware
+<<<
+ENDASM
+ENDFUNC
+
+ENDFILE
+

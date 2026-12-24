@@ -20,7 +20,14 @@ else
 endif
 
 set_capture_mode b
+rem some cameras apply the change after set returns, wait up to 3 s for it
 gosub "update_mode_vals"
+c = 0
+while m <> b and c < 300
+	sleep 10
+	c = c + 1
+	gosub "update_mode_vals"
+wend
 if m <> b then
 	print "fail req", b, "got", m
 else
@@ -33,7 +40,14 @@ rem by prop val
 :byprop
 print p, "->", b
 set_capture_mode_canon b
+rem some cameras apply the change after set returns, wait up to 3 s for it
 gosub "update_mode_vals"
+c = 0
+while p <> b and c < 300
+	sleep 10
+	c = c + 1
+	gosub "update_mode_vals"
+wend
 if p <> b then
 	print "fail req", b, "got", p
 else

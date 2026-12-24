@@ -45,8 +45,9 @@ static void dump_memory()
     // zero size means all RAM
     if (conf.memdmp_size == 0) conf.memdmp_size = (unsigned int)camera_info.maxramaddr + 1;
     // enforce RAM area
-    if ((unsigned int)conf.memdmp_start > (unsigned int)camera_info.maxramaddr)
-        conf.memdmp_start = 0;
+    if ((unsigned int)conf.memdmp_start > (unsigned int)camera_info.maxramaddr
+        || (unsigned int)conf.memdmp_start < (unsigned int)camera_info.minramaddr)
+        conf.memdmp_start = camera_info.minramaddr;
     if ( (unsigned int)conf.memdmp_start + (unsigned int)conf.memdmp_size > ((unsigned int)camera_info.maxramaddr+1) )
         conf.memdmp_size = (unsigned int)camera_info.maxramaddr + 1 - (unsigned int)conf.memdmp_start;
 
@@ -308,6 +309,9 @@ void core_spytask()
 #if defined(CAM_CALC_BLACK_LEVEL)
             // Reset to default in case used by non-RAW process code (e.g. raw merge)
             camera_sensor.black_level = CAM_BLACK_LEVEL;
+#endif
+#if defined(CAM_CALC_WHITE_LEVEL)
+            camera_sensor.white_level = CAM_WHITE_LEVEL;
 #endif
             continue;
         }
