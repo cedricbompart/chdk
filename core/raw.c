@@ -13,6 +13,7 @@
 #include "ptp.h" // for remotecap constants
 #include "script_api.h" // for script hook
 #include "raw_ev_histo.h"
+#include "raw_black.h"
 
 //-------------------------------------------------------------------
 #ifdef CAM_DATE_FOLDER_NAMING
@@ -191,28 +192,22 @@ static int raw_savefile(char *rawadr, char *altrawadr) {
 // One pixel's noise reaches ~250 at high ISO; 4096 samples bring the mean within a few units,
 // and spreading them over the rows averages out row noise. Sampling starts below the masked
 // top rows, which read high.
-#define BLACK_LEVEL_X0      4
-#define BLACK_LEVEL_COLS    16
-#define BLACK_LEVEL_PAIRS   128
-
-#if CAM_ACTIVE_AREA_X1 < BLACK_LEVEL_X0 + BLACK_LEVEL_COLS
+// The same samples also give per-CFA means for DNG BlackLevel (2x2 repeat); the scalar mean
+// stays the common black level used by raw processing, histograms, raw merge and Lua raw ops.
+#if CAM_ACTIVE_AREA_X1 < RAW_BLACK_LEVEL_X0 + RAW_BLACK_LEVEL_COLS
 #error "CAM_CALC_BLACK_LEVEL needs a masked left border of at least 20 columns"
 #endif
 
-static int black_level_from_border(void)
+static unsigned short raw_border_pixel(void *ctx, int x, int y)
 {
-    int y0 = camera_sensor.active_area.y1;
-    int span = camera_sensor.raw_rows - y0 - 2;
-    int sum = 0;
-    int p, x;
-    for (p = 0; p < BLACK_LEVEL_PAIRS; p++)
-    {
-        int y = (y0 + p * span / BLACK_LEVEL_PAIRS) & ~1;
-        for (x = BLACK_LEVEL_X0; x < BLACK_LEVEL_X0 + BLACK_LEVEL_COLS; x++)
-            sum += get_raw_pixel(x, y) + get_raw_pixel(x, y + 1);
-    }
-    int n = 2 * BLACK_LEVEL_COLS * BLACK_LEVEL_PAIRS;
-    return (sum + n / 2) / n;
+    (void)ctx;
+    return get_raw_pixel(x, y);
+}
+
+static raw_black_result black_level_from_border(void)
+{
+    raw_black_geometry g = raw_black_geometry_init(camera_sensor.active_area.y1, camera_sensor.raw_rows);
+    return raw_black_border_measure(&g, raw_border_pixel, 0);
 }
 #endif
 
@@ -224,11 +219,22 @@ void raw_process(void)
     char *altrawadr = get_alt_raw_image_addr();
 
 #if defined(CAM_CALC_BLACK_LEVEL)
-    int raw_calc_black_level = black_level_from_border();
-    if (raw_calc_black_level > CAM_BLACK_LEVEL * 2)
-        camera_sensor.black_level = raw_calc_black_level;
+    raw_black_result raw_calc_black = black_level_from_border();
+    int i;
+    // Keep the measured channels only if the scalar passes the existing sanity check;
+    // otherwise use the camera default for both scalar and per-channel values.
+    if (raw_calc_black.mean > CAM_BLACK_LEVEL * 2)
+    {
+        camera_sensor.black_level = raw_calc_black.mean;
+        for (i = 0; i < 4; i++)
+            camera_sensor.black_levels[i] = raw_calc_black.channels[i];
+    }
     else
+    {
         camera_sensor.black_level = CAM_BLACK_LEVEL;
+        for (i = 0; i < 4; i++)
+            camera_sensor.black_levels[i] = CAM_BLACK_LEVEL;
+    }
 #endif
 #if defined(CAM_CALC_WHITE_LEVEL)
     camera_sensor.white_level = camera_white_level(camera_sensor.black_level);

@@ -40,13 +40,14 @@ typedef struct
 //      _cam_screen --> CAM_SCREEN_VERSION
 //      _cam_info   --> CAM_INFO_VERSION
 #define CAM_SCREEN_VERSION      {2,0}       // Version for camera_screen
-#define CAM_SENSOR_VERSION      {1,0}       // Version for camera_sensor
+#define CAM_SENSOR_VERSION      {2,0}       // Version for camera_sensor
 #define CAM_INFO_VERSION        {5,0}       // Version for camera_info
 
 typedef struct
 {
     int bits_per_pixel;
-    int black_level;
+    int black_level;            // Scalar level used by raw processing/histograms
+    int black_levels[4];        // DNG BlackLevel 2x2 values, row-major raw pixel order
     int white_level;
     unsigned raw_rows, raw_rowpix, raw_rowlen, raw_size;
     union                       // DNG JPEG info

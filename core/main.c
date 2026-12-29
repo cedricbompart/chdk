@@ -309,6 +309,10 @@ void core_spytask()
 #if defined(CAM_CALC_BLACK_LEVEL)
             // Reset to default in case used by non-RAW process code (e.g. raw merge)
             camera_sensor.black_level = CAM_BLACK_LEVEL;
+            camera_sensor.black_levels[0] = CAM_BLACK_LEVEL;
+            camera_sensor.black_levels[1] = CAM_BLACK_LEVEL;
+            camera_sensor.black_levels[2] = CAM_BLACK_LEVEL;
+            camera_sensor.black_levels[3] = CAM_BLACK_LEVEL;
 #endif
 #if defined(CAM_CALC_WHITE_LEVEL)
             camera_sensor.white_level = CAM_WHITE_LEVEL;

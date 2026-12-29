@@ -210,7 +210,8 @@ dir_entry ifd1[]={
     {0x128,  T_SHORT,      1,  2},                                 // ResolutionUnit: inch
     {0x828D, T_SHORT,      2,  0x00020002},                        // CFARepeatPatternDim: Rows = 2, Cols = 2
     {0x828E, T_BYTE|T_PTR, 4,  (int)&camera_sensor.cfa_pattern},
-    {0xC61A, T_LONG|T_PTR, 1,  (int)&camera_sensor.black_level},   // BlackLevel
+    {0xC619, T_SHORT,      2,  0x00020002},                        // BlackLevelRepeatDim: Rows = 2, Cols = 2
+    {0xC61A, T_LONG|T_PTR, 4,  (int)&camera_sensor.black_levels},  // BlackLevel: 4 values, row-major 2x2
     {0xC61D, T_LONG|T_PTR, 1,  (int)&camera_sensor.white_level},   // WhiteLevel
     {0xC61F, T_LONG,       2,  (int)&crop_origin},
     {0xC620, T_LONG,       2,  (int)&crop_size},
