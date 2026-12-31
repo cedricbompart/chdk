@@ -94,6 +94,12 @@ void __attribute__((naked,noinline)) CreateTask_my() {
             "    ldreq   r3, =exp_drv_task\n"
             "    beq     exitHook\n"
 
+            "    ldr     r0, =task_FileWrite\n"
+            "    cmp     r0, r3\n"
+            "    itt     eq\n"
+            "    ldreq   r3, =filewritetask\n"
+            "    beq     exitHook\n"
+
             "    ldr     r0, =task_FsIoNotifyTask\n"
             "    cmp     r0, r3\n"
             "    itt     eq\n"

@@ -110,12 +110,14 @@
 #define CAM_SCREEN_HEIGHT                 480
 
 #define CAM_HAS_CANON_RAW                 1
+#define CAM_HAS_FILEWRITETASK_HOOK        1
 // fixed ALT button: WiFi only, so the Playback button keeps the standard Canon play mode
 #undef  CAM_DEFAULT_ALT_BUTTON
 #define CAM_DEFAULT_ALT_BUTTON            KEY_WIFI
 #define CAM_HAS_VIDEO_BUTTON              1
 #undef  CAM_HAS_ERASE_BUTTON
 #undef  CAM_USE_ZOOM_FOR_MF
+#define CAM_HAS_JOGDIAL                   1
 
 #undef  CAM_KEY_PRESS_DELAY
 #define CAM_KEY_PRESS_DELAY               60

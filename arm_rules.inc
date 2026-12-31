@@ -65,6 +65,12 @@ else
     endif
 endif
 
+# Platform makefile.inc is included before this file clears CFLAGS, so platform
+# specific compiler flags are passed in PLATFORM_CFLAGS and appended here.
+ifdef PLATFORM_CFLAGS
+CFLAGS+=$(PLATFORM_CFLAGS)
+endif
+
 CFLAGS+=-I$(include) -I$(include)/std -I$(core) -I$(modules) -I$(cam)
 CFLAGS+=-DVER_$(VER) -DHDK_VERSION=\"$(VER)\" -DBUILD_NUMBER=\"$(BUILD_NUMBER)\" -DBUILD_SVNREV=\"$(BUILD_SVNREV)\"
 CFLAGS+=-Wall -Wno-unused -Wno-format

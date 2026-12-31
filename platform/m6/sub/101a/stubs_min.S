@@ -12,5 +12,7 @@ DEF(simple_movie_status,                    0xb464) // found 0xe00dbb72 (0xb390 
 DEF(viewport_buffers,                       0xe05e3e08)
 DEF(raw_buffer_table,                       0xe05e393c) // CaptMemMan.c buffer table, literal @0xe022fcc4
 DEF(degeen_gain,                            0x4e7a8) // DegeenGain.c 0xe0135f1c: digital part of the shot's sensor gain
+DEF(dial_positions,                         0xf40e0) // RotaryEncoder_Camif.c: held events [0..2] 0xf40e0, previous [3..5] 0xf40ec, current [6..8] 0xf40f8
+DEF(task_FileWrite,                         0xe04208d9) // FileWriteTask entry point, not in stubs_entry.S; CreateTaskStrictly @0xe04209b8
 
 IGNORE(bitmap_buffer)

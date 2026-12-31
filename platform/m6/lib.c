@@ -49,14 +49,18 @@ void camera_set_led(int led, int state, __attribute__ ((unused))int bright) {
  * @header keyboard.h
  */
 void JogDial_CW(void) {
-	_PostLogicalEventToUI(0x872, 1); // RotateJogDialRight
+	_PostLogicalEventToUI(0x1134, 1); // ActiveEDial
+	_PostLogicalEventToUI(0x8b3, 1);  // RotateEDialRight
+	_PostLogicalEventToUI(0x1135, 1); // InactiveEDial
 }
 
 /**
  * @header keyboard.h
  */
 void JogDial_CCW(void) {
-	_PostLogicalEventToUI(0x873, 1); // RotateJogDialLeft
+	_PostLogicalEventToUI(0x1134, 1); // ActiveEDial
+	_PostLogicalEventToUI(0x8b4, 1);  // RotateEDialLeft
+	_PostLogicalEventToUI(0x1135, 1); // InactiveEDial
 }
 
 /**

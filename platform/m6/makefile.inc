@@ -41,6 +41,8 @@ FI2FLAGS=W
 CAM_DRAW_YUV=1
 
 # DIGIC 7 has a dual-issue Cortex-A9: tune for it and let GCC run the second
-# instruction scheduling pass (-fno-schedule-insns2 is only a legacy workaround)
-CFLAGS+=-mtune=cortex-a9
+# instruction scheduling pass (-fno-schedule-insns2 is only a legacy workaround).
+# arm_rules.inc clears CFLAGS after makefile.inc is included, so pass it via
+# PLATFORM_CFLAGS, which arm_rules.inc appends.
+PLATFORM_CFLAGS+=-mtune=cortex-a9
 OPT_SCHEDULE_INSNS2=1

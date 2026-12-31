@@ -24,7 +24,9 @@ works:
 - DNG black level: measured from the masked border on every shot,
   within about 2 of the dark frame level up to ISO 12800 and 4 at
   ISO 25600 (511 at ISO 100-250, 2048 from ISO 320, falling to about
-  2025 at ISO 25600; dark frames at 1/100 and 4 s)
+  2025 at ISO 25600; dark frames at 1/100 and 4 s). The four 2x2 CFA
+  positions get their own BlackLevel values (BlackLevelRepeatDim 2x2),
+  covering the R/B-vs-G difference of up to about 10 at ISO 12800/25600
 - DNG together with Canon RAW (turn off RAW Exceptions ->
   Disable Raw @ Canon RAW)
 - burst DNG: 10 frames in Continuous L, about 0.7 fps
@@ -71,6 +73,15 @@ works:
   cable of a USB battery pack shoots
 - Playback key in ALT mode: switches between play and record, and CHDK
   stays in ALT mode
+- keys and dials: physical AF-frame, AE-lock, INFO/display, M-Fn and Movie
+  keys, and both dials, are detected and blocked from Canon while CHDK
+  overrides keys; outbound menu open/close, cursor up/down and the other
+  keys work from scripts; the rear dial (EDial, around the shutter) changes
+  menu tabs and the front dial (SubEDial) moves the menu entry
+- filewrite task hook (CAM_HAS_FILEWRITETASK_HOOK): JPG, CR2 and RAW+JPG
+  file saves, remote-capture discard of JPG and RAW+JPG, and recovery
+  after a discard all work; mode/exposure/image-format restore after the
+  test passes (FWTEST.LUA)
 - test scripts: hdr.lua, ubtest.bas, mftest.lua, fmath.lua, hooktest.lua,
   setmode.lua, vidtest.lua
 
@@ -82,9 +93,6 @@ known issues:
   ISO set before it (about 2048 from ISO 320 up, 511 up to ISO 250).
   The DNG black level is measured, so the image is right, but
   that frame has about 0.15 stop less highlight headroom
-- at ISO 12800 and 25600 the red and blue channels have a black level
-  up to about 10 lower than the greens; the DNG has one value for all
-  four (about 6% of the noise at those ISOs)
 - with Auto WB the DNG white balance can differ from the CR2's by up to
   about 7%: Canon refines its Auto WB from the image after CHDK has
   taken it for the DNG, and only the CR2 gets the refined value
@@ -98,7 +106,7 @@ known issues:
 not tested yet:
 - Av clamp with a manual lens (no contacts) and at other zoom positions
 - long exposure noise reduction (dark frame) control
-- dials and other keys, movie modes and settings, FI2
+- movie modes and settings, FI2
 - PTP (chdkptp), edge detection and zebra on an HDMI display
 
 ---- Where things are in the port ----
