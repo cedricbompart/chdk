@@ -154,6 +154,12 @@ long set_parameter_data(long id, void *buf, long bufsize)
     return _SetParameterData(id|PARAMETER_DATA_FLAG, buf, bufsize);
 }
 
+// lens name for the DNG LensModel tag; cameras that can read it from the lens override this
+void __attribute__((weak)) get_lens_name(char *buf, __attribute__ ((unused))int size)
+{
+    buf[0] = 0;
+}
+
 short __attribute__((weak)) get_uiprop_value(unsigned long id)
 {
     // avoid asserts: return 0 if id is above limit

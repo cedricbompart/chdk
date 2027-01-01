@@ -36,7 +36,7 @@ iso_over_val_save = get_config_value(conf.iso_override_value)
 
 function restore()
 	set_config_value(conf.iso_override_koef,iso_over_save)
-	set_config_value(conf.iso_override_value,iso_val_save)
+	set_config_value(conf.iso_override_value,iso_over_val_save)
 end
 
 capmode=require'capmode'
@@ -49,7 +49,6 @@ end
 sleep(1000)
 -- switch to P, should exist on all cams and have manual ISO
 capmode.set('P')
-sleep(500)
 if capmode.get_name() ~= 'P' then
 	error('switch to P failed')
 end

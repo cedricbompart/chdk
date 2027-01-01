@@ -123,6 +123,7 @@ enum {
     MODE_ZOOM_BLUR          , // ixus990_sd970 "The optical zoom operates automatically during shooting"
 
     MODE_PANNING            , // G7X2
+    MODE_HDR_BACKLIGHT      , // HDR Backlight Control scene mode
 
 };
 

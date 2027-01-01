@@ -40,10 +40,17 @@ void gui_debug_init(void *st_addr)
 }
 
 //-------------------------------------------------------------------
+static int is_readable(void *a) {
+    unsigned u = (unsigned)a;
+    return (u >= (unsigned)camera_info.minramaddr && u <= (unsigned)camera_info.maxramaddr)
+        || (u >= (unsigned)camera_info.rombaseaddr && u <= 0xfffffffc);
+}
+
+//-------------------------------------------------------------------
 static void gui_debug_draw_values(const coord y, void* addr) {
     int i;
 
-    if (addr<=(void*)camera_info.maxramaddr || (addr>=(void*)camera_info.rombaseaddr && (unsigned)addr <= 0xfffffffc))
+    if (is_readable(addr))
     {
         sprintf(buf, "0x%08X (%10u)", *((unsigned int*)addr), *((unsigned int*)addr));
         draw_string(10*FONT_WIDTH, y, buf, MAKE_COLOR(COLOR_BLACK, COLOR_WHITE));
@@ -102,7 +109,7 @@ void gui_debug_draw() {
             sprintf(buf,"%0d",debug_cont_update);
             draw_string(44*FONT_WIDTH, 0, buf, MAKE_COLOR(COLOR_BLACK, COLOR_WHITE));
             gui_debug_draw_values(2*FONT_HEIGHT, addr);
-            if (addr<=(void*)camera_info.maxramaddr || (addr>=(void*)camera_info.rombaseaddr && (unsigned)addr <= 0xfffffffc))
+            if (is_readable(addr))
                 gui_debug_draw_values(8*FONT_HEIGHT, *((void**)addr));
             else
                 gui_debug_draw_values(8*FONT_HEIGHT, addr);

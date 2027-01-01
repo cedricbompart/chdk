@@ -28,6 +28,7 @@ extern void patch_bad_pixel(unsigned int x,unsigned  int y);
 extern int raw_createfile(void);
 extern void raw_closefile(int fd);
 extern void raw_get_path(char *path);
+extern int camera_white_level(int black_level);    // CAM_CALC_WHITE_LEVEL: the shot's clip level
 
 //-------------------------------------------------------------------
 #endif

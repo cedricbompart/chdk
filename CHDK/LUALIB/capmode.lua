@@ -12,7 +12,7 @@ capmode public members:
 		return: string name of the current CHDK mode, "UNKNOWN" if the mode isn't in the mode map, or "PLAY" 
 	get_canon(): 
 		return: the SHOOTING_MODE prop value of the current mode
-	set(modeid): Set the current capture mode
+	set(modeid): Set the current capture mode, waiting up to 3 s for the camera to switch to it
 		modeid: is a mode number or name
 		return: true if the mode is in the cameras modemap and the camera is in rec mode, otherwise false
 	valid(modeid): Check if modeid is in the modemap
@@ -53,7 +53,15 @@ end
 capmode.set = function(mode)
 	local modenum=get_mode_arg(mode)
 	if modenum then
-		return set_capture_mode(modenum)
+		if not set_capture_mode(modenum) then
+			return false
+		end
+		-- set_capture_mode is asynchronous on some cameras, wait up to 3 s for the change
+		local t0=get_tick_count()
+		while capmode.get() ~= modenum and get_tick_count() - t0 < 3000 do
+			sleep(10)
+		end
+		return true
 	end
 	return false
 end

@@ -220,6 +220,7 @@ void shooting_set_playrec_mode(int mode);
 int get_focal_length(int zp);
 int get_effective_focal_length(int zp);
 int get_zoom_x(int zp);
+void get_lens_name(char *buf, int size);    // empty if the camera can't tell
 
 /******************************************************************/
 

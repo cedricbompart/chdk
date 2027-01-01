@@ -1,0 +1,74 @@
+---- EOS M6 ----
+processor:    DIGIC 7 (Cortex A9)
+architecture: ARMv7-a
+sensor:       22.3mm x 14.9mm CMOS, 6288 x 4056 pixels (raw)
+aspect ratio: 3:2
+image size:   6000 x 4000
+raw:          14 bit
+iso:          100-25600 (H: 51200)
+interface:    micro USB, WiFi, Bluetooth, NFC
+port:         micro HDMI, 3.5mm stereo jack (microphone), hot shoe
+battery:      LP-E17
+
+firmware:     1.0.1 (GM1.01A) only
+alt key:      WiFi button
+
+---- Tested (GM1.01A, EF-M 18-55mm) ----
+works:
+- startup with the power button, including the first start after
+  closing the battery/card door or changing the lens; ROM crash log
+- DNG saving: camera name, black level, active area, crop (JPEG area),
+  CFA pattern, colour, lens tags (LensInfo/LensModel) and WB preset;
+  raw data matches the Canon CR2 of the same shot
+- DNG together with Canon RAW (Disable Raw @ Canon RAW), and burst DNG
+  (Continuous L, about 0.7 fps)
+- Tv, Av and ISO overrides from the menu and scripts, single shot and
+  burst, plus bracketing; EXIF, CR2 and DNG show each frame's exposure
+  and ISO returns to its previous value afterwards
+- CHDK ISO is limited to 100 (Canon's lowest ISO); Av is clamped to the
+  fitted lens range (not for lenses without contacts); Tv supports
+  250 s to 1/4000
+- DNG white level follows Canon's digital gain trim per shot, and the
+  RAW histogram uses that white level
+- capture modes: scene (Landscape, Portrait, Self Portrait, Close-up,
+  Panning, Food, HDR Backlight Control, Sports, Handheld Night Scene),
+  creative filters (Fish-eye, Miniature, Toy camera, Soft focus, HDR Art,
+  Water painting, Art bold, Grainy B/W) and movie modes (Standard, Manual,
+  Time-lapse) can be selected and report the expected Canon mode; DNG is
+  automatically off in HDR Art, Handheld Night Scene, HDR Backlight
+  Control and Hybrid Auto
+- non-Canon files in A/DCIM can be created, removed and used without
+  crashing the camera
+- memory browser (MINRAMADDR = 0x1000), live histogram, zebra and edge
+  overlay (live and frozen)
+- keys and dials: physical keys and both dials are detected and blocked
+  from Canon while CHDK overrides keys; scripted menu open/close, cursor
+  and dial navigation work
+- Playback key in ALT mode switches between play and record and stays
+  in ALT mode
+- filewrite task hook: JPG, CR2 and RAW+JPG saves, remote-capture
+  discard and recovery, restore of mode/exposure/image format
+- USB remote (single switch type); SD UHS-I at Canon's maximum speed
+- test scripts: hdr.lua, ubtest.bas, mftest.lua, fmath.lua, hooktest.lua,
+  setmode.lua, vidtest.lua
+
+known issues:
+- the CHDK overlay flickers in record mode (still uses the YUV overlay
+  instead of the RGBA overlay)
+- no focus control
+- the first frame of a CHDK ISO override keeps the black level of the
+  previous ISO (about 0.15 stop less highlight headroom); the measured
+  DNG black level keeps the image otherwise correct
+- with Auto WB the DNG white balance can differ from the CR2 by up to
+  about 7%, because Canon refines Auto WB after CHDK reads it
+- no DNG in Hybrid Auto: DNG saving conflicts with the digest movie, so
+  CHDK raw is disabled in that mode
+- set_capture_mode returns before the mode change completes (up to about
+  1 s); scripts should wait for capmode.get(), and a request made during
+  a pending change is ignored
+
+not tested yet:
+- Av clamp with a manual lens (no contacts) and at other zoom positions
+- long exposure noise reduction (dark frame) control
+- movie settings, FI2
+- PTP (chdkptp), edge detection and zebra on an HDMI display

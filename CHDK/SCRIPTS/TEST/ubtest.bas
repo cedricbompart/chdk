@@ -98,6 +98,12 @@ if c <> 2 then
 rem I think all cameras have P (might be called manual)
 	print "try switch to P"
 	set_capture_mode 2
+	rem some cameras apply the change after set returns, wait up to 3 s for it
+	n = 0
+	while get_capture_mode <> 2 and n < 300
+		sleep 10
+		n = n + 1
+	wend
 	print "new mode", get_capture_mode
 	if get_capture_mode <> 2 then
 		gosub "set_fail"

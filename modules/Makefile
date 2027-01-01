@@ -23,6 +23,9 @@ FLTS=$Ofselect.flt $Oedgeovr.flt $Ocurves.flt $Ompopup.flt $Opalette.flt $Ogrids
 
 all: $(FLTS)
 
+# Parallel build: sublibraries must be ready before modules link.
+$(FLTS): | all-recursive
+
 $O%.flt: $(llibc)/$Olibc.a
 	@echo '->' $@
 	mkdir -p $O
