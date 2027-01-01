@@ -30,6 +30,13 @@ works:
   250 s to 1/4000
 - DNG white level follows Canon's digital gain trim per shot, and the
   RAW histogram uses that white level
+- capture modes: scene (Landscape, Portrait, Self Portrait, Close-up,
+  Panning, Food, HDR Backlight Control, Sports, Handheld Night Scene),
+  creative filters (Fish-eye, Miniature, Toy camera, Soft focus, HDR Art,
+  Water painting, Art bold, Grainy B/W) and movie modes (Standard, Manual,
+  Time-lapse) can be selected and report the expected Canon mode; DNG is
+  automatically off in HDR Art, Handheld Night Scene, HDR Backlight
+  Control and Hybrid Auto
 - non-Canon files in A/DCIM can be created, removed and used without
   crashing the camera
 - memory browser (MINRAMADDR = 0x1000), live histogram, zebra and edge
@@ -63,5 +70,5 @@ known issues:
 not tested yet:
 - Av clamp with a manual lens (no contacts) and at other zoom positions
 - long exposure noise reduction (dark frame) control
-- movie modes and settings, FI2
+- movie settings, FI2
 - PTP (chdkptp), edge detection and zebra on an HDMI display

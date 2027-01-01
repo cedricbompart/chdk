@@ -130,8 +130,8 @@ const ISOTable iso_table[] = {
     { 25, 25600, "25600", -1 },
 };
 
-// Values from the firmware capture mode list (0xe09d7ee8, 29 entries), each tested on the camera.
-// The other 22 (scene, creative filter and movie modes) are not identified yet.
+// Values from the firmware capture mode list (0xe09d7ee8, 29 entries).
+// C1 and C2 (4175, 4176) are custom modes, not supported by modemap.
 const CapturemodeMap modemap[] = {
 { MODE_M                    ,32770 }, //
 { MODE_AV                   ,32771 }, //
@@ -140,6 +140,26 @@ const CapturemodeMap modemap[] = {
 { MODE_CREATIVE_EFFECT      ,33289 }, // creative assist
 { MODE_HYBRID_AUTO | MODE_DISABLE_RAW          ,33298 }, // like movie digest
 { MODE_AUTO                 ,32768 }, // scene intelligent auto
+{ MODE_LANDSCAPE            ,16405 }, // landscape
+{ MODE_PORTRAIT             ,16406 }, // portrait
+{ MODE_SELFIE               ,16422 }, // self portrait
+{ MODE_CLOSEUP              ,16423 }, // close-up
+{ MODE_PANNING              ,16424 }, // panning
+{ MODE_FOOD                 ,16425 }, // food
+{ MODE_HDR_BACKLIGHT | MODE_DISABLE_RAW ,16461 }, // HDR backlight control
+{ MODE_SPORTS               ,16904 }, // sports
+{ MODE_NIGHT_SCENE | MODE_DISABLE_RAW ,16954 }, // handheld night scene
+{ MODE_FISHEYE              ,8760 }, // fish-eye effect
+{ MODE_MINIATURE            ,8761 }, // miniature effect
+{ MODE_TOY_CAMERA           ,8764 }, // toy camera effect
+{ MODE_SOFTFOCUS            ,8766 }, // soft focus
+{ MODE_HDR | MODE_DISABLE_RAW ,8776 }, // high dynamic range (HDR art)
+{ MODE_WATERPAINTING        ,8777 }, // water painting
+{ MODE_ART_BOLD             ,8778 }, // art bold effect
+{ MODE_MONOCHROME           ,8779 }, // grainy B/W
+{ MODE_VIDEO_STD            ,2645 }, // standard movie (auto exposure)
+{ MODE_VIDEO_M              ,2653 }, // manual movie
+{ MODE_VIDEO_TIME_LAPSE     ,2655 }, // time-lapse movie
 };
 
 #include "../generic/shooting.c"

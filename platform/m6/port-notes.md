@@ -64,6 +64,13 @@ works:
   as in the CR2
 - DNG white balance (AsShotNeutral) with a WB preset: the same as the
   CR2's
+- capture modes: scene (Landscape, Portrait, Self Portrait, Close-up,
+  Panning, Food, HDR Backlight Control, Sports, Handheld Night Scene),
+  creative filters (Fish-eye, Miniature, Toy camera, Soft focus, HDR Art,
+  Water painting, Art bold, Grainy B/W) and movie modes (Standard, Manual,
+  Time-lapse) can be selected and report the expected Canon mode; all still
+  modes save a valid DNG except HDR, Handheld Night Scene, HDR Backlight
+  Control and Hybrid Auto, where CHDK raw is disabled
 - non Canon files in A/DCIM: creating a file in the Canon image folder
   with fopen/fwrite, shooting, removing it, shooting again, then
   playback; no crash
@@ -111,7 +118,7 @@ known issues:
 not tested yet:
 - Av clamp with a manual lens (no contacts) and at other zoom positions
 - long exposure noise reduction (dark frame) control
-- movie modes and settings, FI2
+- movie settings, FI2
 - PTP (chdkptp), edge detection and zebra on an HDMI display
 
 ---- Where things are in the port ----
@@ -134,6 +141,22 @@ shooting.c             ISO/Tv/Av tables (generated from Canon's own
 lib.c                  display, overlay, viewport sizes, LEDs, raw
                        buffer fallback
 main.c, wrappers.c     focal length, battery, lens and focus wrappers
+
+Capture modes:
+  Firmware mode list 0xe09d7ee8 has 29 u16 entries (plus 0xffff), with
+  metadata pointers at 0xe09d7f24. Names are from the mode index tables
+  0xe068a79c (47 entries) and 0xe068aa38 (movie, 13 entries), name arrays
+  0xe068a918/0xe068a9d8 and 0xe068aaa4/0xe068aac0/0xe068aadc, text IDs
+  resolved by StrMan sub_e034754e against the English resources at
+  0xe17c0000 (IDs 0x2e, 0x4d, 0x6c). The mode-dial event mapping
+  sub_e0368e9e gives C1/C2 as 0x104f/0x1050; these are custom modes and
+  are left out of CHDK's modemap. The 27 entries in modemap are the 7
+  base modes plus 17 scene/creative-filter modes and 3 movie modes.
+  MODE_HDR_BACKLIGHT (end of include/modelist.h) is 16461 (HDR Backlight
+  Control); MODE_HDR is 8776 (High Dynamic Range creative filter).
+  MODE_DISABLE_RAW is set on 8776, 16954 (Handheld Night Scene), 16461 and
+  Hybrid Auto (33298): those modes do not produce DNG; all other new
+  modes do.
 
 Exposure overrides by scenario (all in sub/expo_override.c):
   scenario                         Tv          Av            ISO

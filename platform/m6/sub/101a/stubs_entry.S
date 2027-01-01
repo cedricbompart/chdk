@@ -75,26 +75,6 @@
 
 // canon_mode_list 0xe09d7ee8 Found @0xe003e7d0
 // Check modemap values from 'platform/CAMERA/shooting.c':
-// 16422  0x4026 In firmware but not in current modemap
-// 16406  0x4016 In firmware but not in current modemap
-// 16405  0x4015 In firmware but not in current modemap
-// 16423  0x4027 In firmware but not in current modemap
-// 16954  0x423a In firmware but not in current modemap
-// 16425  0x4029 In firmware but not in current modemap
-//  8776  0x2248 In firmware but not in current modemap
-// 16461  0x404d In firmware but not in current modemap
-//  8760  0x2238 In firmware but not in current modemap
-//  8778  0x224a In firmware but not in current modemap
-//  8777  0x2249 In firmware but not in current modemap
-//  8761  0x2239 In firmware but not in current modemap
-//  8764  0x223c In firmware but not in current modemap
-//  8766  0x223e In firmware but not in current modemap
-//  8779  0x224b In firmware but not in current modemap
-// 16424  0x4028 In firmware but not in current modemap
-// 16904  0x4208 In firmware but not in current modemap
-//  2645  0x0a55 In firmware but not in current modemap
-//  2653  0x0a5d In firmware but not in current modemap
-//  2655  0x0a5f In firmware but not in current modemap
 //  4175  0x104f In firmware but not in current modemap
 //  4176  0x1050 In firmware but not in current modemap
 
