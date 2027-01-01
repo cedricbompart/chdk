@@ -176,9 +176,9 @@ int handle_jogdial(void) {
 		dial_positions[1] = 0;
 		dial_positions[2] = 0;
 		// arrays follow the firmware encoder table order: hw 3, hw 4, hw 5
-		dial_positions[0] = dial_positions[3] = get_dial_hw_position(DIAL_HW_AUX);
-		dial_positions[1] = dial_positions[4] = get_dial_hw_position(DIAL_HW_FRONT);
-		dial_positions[2] = dial_positions[5] = get_dial_hw_position(DIAL_HW_REAR);
+		dial_positions[3] = dial_positions[6] = get_dial_hw_position(DIAL_HW_AUX);
+		dial_positions[4] = dial_positions[7] = get_dial_hw_position(DIAL_HW_FRONT);
+		dial_positions[5] = dial_positions[8] = get_dial_hw_position(DIAL_HW_REAR);
 		return 0;
 	}
 	return 1;

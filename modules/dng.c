@@ -584,6 +584,8 @@ void create_dng_header(int ver1_1, int minimal)
     get_tag(IFD_EXIF, LENS_MODEL_TAG)->count = strlen(lens_name) + 1;
     if (lens_name[0] == 0)
         get_tag(IFD_EXIF, LENS_MODEL_TAG)->type |= T_SKIP;
+    else
+        get_tag(IFD_EXIF, LENS_MODEL_TAG)->type &= ~T_SKIP;
 
     // Skip color matrix and calibration entries that aren't defined for the camera
     if (camera_sensor.calibration_illuminant2 == 0)
