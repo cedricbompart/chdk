@@ -119,9 +119,9 @@ void test_zoom_ratio_reporting(void)
     _GetLensWideFocalLength_fake.return_val = 0;
     TEST_ASSERT_EQUAL_INT(10, get_zoom_x(0));
 
-    _GetLensWideFocalLength_fake.return_val = 10;
-    _GetLensCurrentFocalLength_fake.return_val = 5;
-    TEST_ASSERT_EQUAL_INT(5, get_zoom_x(0));
+    _GetLensWideFocalLength_fake.return_val = 18;
+    _GetLensCurrentFocalLength_fake.return_val = 24;
+    TEST_ASSERT_EQUAL_INT(13, get_zoom_x(0));
 
     _GetLensCurrentFocalLength_fake.return_val = 18;
     TEST_ASSERT_EQUAL_INT(18000, get_focal_length(0));

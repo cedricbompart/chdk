@@ -29,13 +29,15 @@ __attribute__((weak)) void _get_ef_lens_name(char **name, unsigned char *length)
 
 __attribute__((weak)) short *_get_gain_table(int index)
 {
+    // M6 gain table step-0 upper edge at short index 0x7e / 2 + 1 = 64 is 48.
+    static short table[80] = { [64] = 48 };
     (void)index;
-    return 0;
+    return table;
 }
 
 // stubs_min.S maps degeen_gain to a firmware address; tests use a small
 // aligned placeholder so platform code that references it can be linked.
-__attribute__((weak, aligned(4))) unsigned char degeen_gain[32];
+__attribute__((weak)) degeen_gain_t degeen_gain;
 
 // Linker symbols referenced by platform/m6/main.c startup().
 __attribute__((weak)) long link_bss_start;

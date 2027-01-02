@@ -69,20 +69,6 @@ void update_dng_lens_info(void) {
 	camera_sensor.lens_info[2] = _GetLensTeleFocalLength();
 }
 
-// Canon's digital part of the sensor gain for the shot (DegeenGain.c 0xe0135f1c).
-// The sensor has gain steps 1 stop apart; Canon picks the nearest one and makes up the
-// rest digitally. Gains are Sv96 relative to ISO 200; trims are in 1/192 stop.
-typedef struct {
-	short gain;         // sensor gain asked for
-	short extra;        // digital gain above the top sensor step (ISO 12800 and up)
-	short trim;         // digital trim to the chosen step, -1/2 to +1/2 stop
-	short pad;
-	int   table;        // gain table asked for
-	int   table_used;   // gain table the trim comes from
-	int   mode;         // 1 and 2 leave extra and trim unchanged
-} degeen_gain_t;
-extern degeen_gain_t degeen_gain;
-
 // Canon's digital gain unit: the trim is +/-96 at half a stop from a sensor step (gain +/-48 Sv96)
 #define DEGEEN_PER_STOP         192
 

@@ -15,7 +15,7 @@ long get_property_case(long id, void *buf, long bufsize)
     (void)id;
     if (buf && bufsize > 0)
         memset(buf, 0, bufsize);
-    return 0;
+    return bufsize;
 }
 
 long set_property_case(long id, void *buf, long bufsize)
@@ -100,8 +100,8 @@ static void setup_dng_sensor(void)
     camera_sensor.raw_rowpix = 6288;
     camera_sensor.raw_rowlen = 11004;
     camera_sensor.raw_size = 6288 * 4056 * 14 / 8;
-    camera_sensor.jpeg.x = 0;
-    camera_sensor.jpeg.y = 0;
+    camera_sensor.jpeg.x = 12;
+    camera_sensor.jpeg.y = 12;
     camera_sensor.jpeg.width = 6000;
     camera_sensor.jpeg.height = 4000;
     camera_sensor.active_area.y1 = 36;
@@ -191,27 +191,107 @@ void test_dng_white_level_tag_follows_sensor(void)
     TEST_ASSERT_EQUAL_UINT(11734, value);
 }
 
-void test_dng_lens_model_skipped_when_empty(void)
+static void read_tag_array(const unsigned char *dng, unsigned int ifd_off,
+                           unsigned short tag, unsigned short want_type,
+                           unsigned int *out, int n)
 {
-    const unsigned char *dng;
-    unsigned int ifd0, exif;
+    unsigned int count = 0, value = 0;
+    unsigned short type = 0;
+    int i;
 
-    lens_name[0] = 0;
-    create_dng_header(0, 1);
-    TEST_ASSERT_NOT_NULL(dng_header_buf);
-    dng = (const unsigned char *)dng_header_buf;
-    ifd0 = rd32(dng + 4);
-    exif = get_exif_ifd(dng);
-    TEST_ASSERT_NOT_EQUAL(0, exif);
-    TEST_ASSERT_FALSE(find_tag(dng, exif, 0xA434, 0, 0, 0));
+    TEST_ASSERT_TRUE(find_tag(dng, ifd_off, tag, &type, &count, &value));
+    TEST_ASSERT_EQUAL_INT(want_type, type);
+    TEST_ASSERT_EQUAL_UINT(n, count);
+    TEST_ASSERT_TRUE(value + count * 4 <= (unsigned int)dng_header_buf_size);
+    for (i = 0; i < n; i++)
+        out[i] = rd32(dng + value + i * 4);
 }
 
-void test_dng_lens_model_present_with_name(void)
+void test_dng_geometry_crop_and_cfa_tags(void)
+{
+    static const struct {
+        int crop_size;
+        unsigned int origin[2];
+        unsigned int size[2];
+        unsigned int active[4];
+    } cases[] = {
+        { 0, { 12, 12 }, { 6000, 4000 }, { 36, 264, 4056, 6288 } },
+        { 1, { 0, 0 }, { 6024, 4020 }, { 36, 264, 4056, 6288 } },
+        { 2, { 0, 0 }, { 6288, 4056 }, { 0, 0, 4056, 6288 } },
+    };
+    unsigned int origin[2], size[2], active[4];
+    unsigned int count, value;
+    unsigned short type;
+    unsigned int c;
+
+    for (c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
+        const unsigned char *dng;
+        unsigned int sub;
+
+        conf.dng_crop_size = cases[c].crop_size;
+        free_dng_header();
+        create_dng_header(0, 1);
+        TEST_ASSERT_NOT_NULL(dng_header_buf);
+        dng = (const unsigned char *)dng_header_buf;
+        sub = get_subifd(dng);
+        TEST_ASSERT_NOT_EQUAL(0, sub);
+
+        read_tag_array(dng, sub, 0xC61F, 4, origin, 2);
+        read_tag_array(dng, sub, 0xC620, 4, size, 2);
+        read_tag_array(dng, sub, 0xC68D, 4, active, 4);
+        TEST_ASSERT_EQUAL_UINT(cases[c].origin[0], origin[0]);
+        TEST_ASSERT_EQUAL_UINT(cases[c].origin[1], origin[1]);
+        TEST_ASSERT_EQUAL_UINT(cases[c].size[0], size[0]);
+        TEST_ASSERT_EQUAL_UINT(cases[c].size[1], size[1]);
+        TEST_ASSERT_EQUAL_UINT(cases[c].active[0], active[0]);
+        TEST_ASSERT_EQUAL_UINT(cases[c].active[1], active[1]);
+        TEST_ASSERT_EQUAL_UINT(cases[c].active[2], active[2]);
+        TEST_ASSERT_EQUAL_UINT(cases[c].active[3], active[3]);
+    }
+
+    free_dng_header();
+    conf.dng_crop_size = 0;
+    create_dng_header(0, 1);
+    TEST_ASSERT_NOT_NULL(dng_header_buf);
+    {
+        const unsigned char *dng = (const unsigned char *)dng_header_buf;
+        unsigned int sub = get_subifd(dng);
+        TEST_ASSERT_TRUE(find_tag(dng, sub, 0x100, &type, &count, &value));
+        TEST_ASSERT_EQUAL_UINT(1, count);
+        TEST_ASSERT_EQUAL_UINT(6288, value);
+        TEST_ASSERT_TRUE(find_tag(dng, sub, 0x101, &type, &count, &value));
+        TEST_ASSERT_EQUAL_UINT(1, count);
+        TEST_ASSERT_EQUAL_UINT(4056, value);
+        TEST_ASSERT_TRUE(find_tag(dng, sub, 0x102, &type, &count, &value));
+        TEST_ASSERT_EQUAL_INT(3, type);
+        TEST_ASSERT_EQUAL_UINT(1, count);
+        TEST_ASSERT_EQUAL_UINT(14, value);
+        TEST_ASSERT_TRUE(find_tag(dng, sub, 0x828D, &type, &count, &value));
+        TEST_ASSERT_EQUAL_UINT(0x00020002, value);
+        TEST_ASSERT_TRUE(find_tag(dng, sub, 0x828E, &type, &count, &value));
+        TEST_ASSERT_EQUAL_INT(1, type); // BYTE
+        TEST_ASSERT_EQUAL_UINT(4, count);
+        TEST_ASSERT_EQUAL_UINT(0x02010100, value);
+    }
+}
+
+void test_dng_lens_model_transition_sets_and_clears_skip(void)
 {
     const unsigned char *dng;
     unsigned int exif, count = 0, value = 0;
     unsigned short type = 0;
 
+    // Empty name first: this sets T_SKIP on the static EXIF tag table.
+    lens_name[0] = 0;
+    create_dng_header(0, 1);
+    TEST_ASSERT_NOT_NULL(dng_header_buf);
+    dng = (const unsigned char *)dng_header_buf;
+    exif = get_exif_ifd(dng);
+    TEST_ASSERT_NOT_EQUAL(0, exif);
+    TEST_ASSERT_FALSE(find_tag(dng, exif, 0xA434, 0, 0, 0));
+
+    // Named lens must clear T_SKIP and emit the tag.
+    free_dng_header();
     strcpy(lens_name, "EF-M 18-55mm");
     create_dng_header(0, 1);
     TEST_ASSERT_NOT_NULL(dng_header_buf);
@@ -223,6 +303,16 @@ void test_dng_lens_model_present_with_name(void)
     TEST_ASSERT_EQUAL_UINT(strlen("EF-M 18-55mm") + 1, count);
     TEST_ASSERT_TRUE(value + count <= (unsigned int)dng_header_buf_size);
     TEST_ASSERT_EQUAL_STRING("EF-M 18-55mm", (const char *)dng + value);
+
+    // No lens again: the skip must come back.
+    free_dng_header();
+    lens_name[0] = 0;
+    create_dng_header(0, 1);
+    TEST_ASSERT_NOT_NULL(dng_header_buf);
+    dng = (const unsigned char *)dng_header_buf;
+    exif = get_exif_ifd(dng);
+    TEST_ASSERT_NOT_EQUAL(0, exif);
+    TEST_ASSERT_FALSE(find_tag(dng, exif, 0xA434, 0, 0, 0));
 }
 
 int main(void)
@@ -230,7 +320,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_dng_black_level_tags);
     RUN_TEST(test_dng_white_level_tag_follows_sensor);
-    RUN_TEST(test_dng_lens_model_skipped_when_empty);
-    RUN_TEST(test_dng_lens_model_present_with_name);
+    RUN_TEST(test_dng_geometry_crop_and_cfa_tags);
+    RUN_TEST(test_dng_lens_model_transition_sets_and_clears_skip);
     return UNITY_END();
 }

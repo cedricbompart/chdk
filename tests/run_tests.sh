@@ -7,6 +7,7 @@ set -u
 QEMU=${QEMU:?QEMU not set}
 QEMU_FLAGS=${QEMU_FLAGS:-}
 QEMU_CPU=${QEMU_CPU:-}
+QEMU_TIMEOUT=${QEMU_TIMEOUT:-30}
 PLATFORM=${PLATFORM:-}
 PLATFORMSUB=${PLATFORMSUB:-}
 
@@ -25,13 +26,25 @@ failures="$tmpdir/failures.txt"
 
 overall=0
 
+qemu_args=()
+if [ -n "$QEMU_FLAGS" ]; then
+    # QEMU_FLAGS is intentionally word-split (e.g. "-B 0x40000000").
+    # shellcheck disable=SC2206
+    qemu_args=($QEMU_FLAGS)
+fi
+if [ -n "$QEMU_CPU" ]; then
+    qemu_args+=(-cpu "$QEMU_CPU")
+fi
+timeout_cmd=()
+if command -v timeout >/dev/null 2>&1; then
+    timeout_cmd=(timeout "$QEMU_TIMEOUT")
+fi
+
 for elf in "$@"; do
     out="$tmpdir/$(basename "$elf").out"
     elf_rows="$tmpdir/$(basename "$elf").tsv"
 
-    # QEMU_FLAGS is intentionally word-split (e.g. "-B 0x40000000").
-    # shellcheck disable=SC2086
-    "$QEMU" $QEMU_FLAGS -cpu "$QEMU_CPU" "$elf" >"$out" 2>&1
+    "${timeout_cmd[@]}" "$QEMU" "${qemu_args[@]}" "$elf" >"$out" 2>&1
     rc=$?
 
     awk -F: '$4 == "PASS" || $4 == "FAIL" || $4 == "IGNORE" {

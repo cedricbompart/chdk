@@ -137,20 +137,29 @@ void test_camera_set_led_mapping_and_inversion(void)
     _LEDDrive_fake.return_val = 0;
 
     camera_set_led(0, 0, 0);
+    TEST_ASSERT_EQUAL_UINT(1, _LEDDrive_fake.call_count);
     TEST_ASSERT_EQUAL_INT(0, _LEDDrive_fake.arg0_val);
     TEST_ASSERT_EQUAL_INT(1, _LEDDrive_fake.arg1_val);
 
     camera_set_led(0, 1, 0);
+    TEST_ASSERT_EQUAL_UINT(2, _LEDDrive_fake.call_count);
     TEST_ASSERT_EQUAL_INT(0, _LEDDrive_fake.arg0_val);
     TEST_ASSERT_EQUAL_INT(0, _LEDDrive_fake.arg1_val);
 
     camera_set_led(1, 0, 0);
+    TEST_ASSERT_EQUAL_UINT(3, _LEDDrive_fake.call_count);
     TEST_ASSERT_EQUAL_INT(4, _LEDDrive_fake.arg0_val);
     TEST_ASSERT_EQUAL_INT(1, _LEDDrive_fake.arg1_val);
 
     camera_set_led(1, 3, 0);
+    TEST_ASSERT_EQUAL_UINT(4, _LEDDrive_fake.call_count);
     TEST_ASSERT_EQUAL_INT(4, _LEDDrive_fake.arg0_val);
     TEST_ASSERT_EQUAL_INT(3, _LEDDrive_fake.arg1_val);
+}
+
+void test_flash_params_count(void)
+{
+    TEST_ASSERT_EQUAL_INT(0x113, get_flash_params_count());
 }
 
 void test_jogdial_button_events(void)
@@ -211,6 +220,7 @@ int main(void)
     RUN_TEST(test_bitmap_and_opacity_buffers_follow_active_buffer);
     RUN_TEST(test_raw_image_address_fallback_to_buffer_table);
     RUN_TEST(test_camera_set_led_mapping_and_inversion);
+    RUN_TEST(test_flash_params_count);
     RUN_TEST(test_jogdial_button_events);
     RUN_TEST(test_vid_bitmap_refresh_lock_handling);
     RUN_TEST(test_misc_viewport_and_jpeg_helpers);

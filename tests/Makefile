@@ -111,7 +111,7 @@ ALL_ELFS := $(CORE_ELFS) $(MODULE_ELFS) $(PLATFORM_ELFS)
 ifneq ($(ALL_ELFS),)
 $(ALL_ELFS): $(BUILD_DIR)/%.elf: %.c $(MOCK_OBJS) $(UNITY_OBJ)
 	@mkdir -p $(dir $@)
-	$(CC) $(TEST_CFLAGS) -MMD -MP -MF $(@:.elf=.d) -Wl,--gc-sections --specs=rdimon.specs $< $(MOCK_OBJS) $(UNITY_OBJ) -lm -o $@
+	$(CC) $(TEST_CFLAGS) -MMD -MP -MF $(@:.elf=.d) -Wl,--gc-sections -Wl,--wrap=free --specs=rdimon.specs $< $(MOCK_OBJS) $(UNITY_OBJ) -lm -o $@
 endif
 
 ALL_DEPS := $(patsubst %.o,%.d,$(MOCK_OBJS)) $(patsubst %.elf,%.d,$(ALL_ELFS))
@@ -126,15 +126,18 @@ test-modules: $(MODULE_ELFS)
 test-platform: $(PLATFORM_ELFS)
 	$(call run_test_recipe,$(PLATFORM_ELFS))
 
+# Runs every platform that has a tests/platform/<cam>/sub/<fw> tree.
 test-all:
-	@set -e; \
+	@set -e; found=0; \
 	for fwdir in platform/*/sub/*; do \
 		[ -d "$$fwdir" ] || continue; \
+		found=1; \
 		cam=$$(basename $$(dirname $$(dirname "$$fwdir"))); \
 		sub=$$(basename "$$fwdir"); \
 		echo "=== test $$cam / $$sub ==="; \
 		$(MAKE) test PLATFORM=$$cam PLATFORMSUB=$$sub; \
-	done
+	done; \
+	if [ "$$found" -eq 0 ]; then echo "No platform test trees found"; exit 1; fi
 
 clean:
 	rm -rf build

@@ -43,3 +43,15 @@ __attribute__((weak)) long mkdir(const char *path)
     (void)path;
     return -1;
 }
+
+// Linker --wrap=free hook so tests can check that a path really frees memory.
+int mock_free_calls;
+void *mock_last_freed;
+extern void __real_free(void *ptr);
+
+void __wrap_free(void *ptr)
+{
+    mock_free_calls++;
+    mock_last_freed = ptr;
+    __real_free(ptr);
+}

@@ -164,10 +164,10 @@ void setUp(void)
     memset(&conf, 0, sizeof(conf));
     memset(&camera_info, 0, sizeof(camera_info));
 
-    mock_av_open = 200;
-    mock_av_close = 400;
+    mock_av_open = 192;
+    mock_av_close = 480;
     mock_iso_result = 800;
-    mock_sv96 = 576;
+    mock_sv96 = 768;
     mock_sv_error = 0;
     last_iso_sv = 0;
     last_iso_iso = 0;
@@ -248,13 +248,13 @@ void test_expdrv_apply_overrides_clamps_av_and_applies_iso_gain_once(void)
 
     expo_override[EXPO_AV].active = 1;
     expo_override[EXPO_AV].value = 100;
-    mock_av_open = 200;
-    mock_av_close = 400;
+    mock_av_open = 192; // M6 18-55 mm wide: f/3.5 to f/5.6
+    mock_av_close = 480;
 
     expdrv_apply_overrides(msg);
     TEST_ASSERT_EQUAL_INT(350, expo_override[EXPO_AV].metered);
-    TEST_ASSERT_EQUAL_INT(200, expo_override[EXPO_AV].value);
-    TEST_ASSERT_EQUAL_INT(200, msg[2]);
+    TEST_ASSERT_EQUAL_INT(192, expo_override[EXPO_AV].value);
+    TEST_ASSERT_EQUAL_INT(192, msg[2]);
     TEST_ASSERT_EQUAL_INT(-0xc00, expo_override[EXPO_SV].metered);
     TEST_ASSERT_EQUAL_INT(0, apply_iso_gain_calls);
 
@@ -271,8 +271,8 @@ void test_expdrv_apply_overrides_clamps_av_and_applies_iso_gain_once(void)
     msg[2] = 350;
     expo_override[EXPO_AV].active = 1;
     expo_override[EXPO_AV].value = 100;
-    mock_av_open = 300;
-    mock_av_close = 300;
+    mock_av_open = 192;
+    mock_av_close = 192;
     expdrv_apply_overrides(msg);
     TEST_ASSERT_EQUAL_INT(100, msg[2]);
 
@@ -300,14 +300,14 @@ void test_expdrv_apply_overrides_clamps_av_and_applies_iso_gain_once(void)
 void test_iso_override_to_fixed_mode_and_restore(void)
 {
     expo_override[EXPO_SV].active = 1;
-    expo_override[EXPO_SV].value = 600;
+    expo_override[EXPO_SV].value = 768; // Sv96 for ISO 800
     iso_user_mode = 0; // Auto ISO
 
     iso_override_to_fixed_mode();
 
-    TEST_ASSERT_EQUAL_INT(600, last_iso_sv);
+    TEST_ASSERT_EQUAL_INT(768, last_iso_sv);
     TEST_ASSERT_EQUAL_INT(800, last_iso_iso);
-    TEST_ASSERT_EQUAL_INT(576, expo_override[EXPO_SV].value);
+    TEST_ASSERT_EQUAL_INT(768, expo_override[EXPO_SV].value);
     TEST_ASSERT_EQUAL_INT(800, prop_value[PROPCASE_ISO_MODE]);
     TEST_ASSERT_EQUAL_INT(1, prop_writes[PROPCASE_ISO_MODE]);
     TEST_ASSERT_EQUAL_INT(800, iso_mode_fixed);
@@ -331,12 +331,12 @@ void test_iso_override_to_fixed_mode_and_restore(void)
     // Rounding failure does not change props.
     prop_reset();
     expo_override[EXPO_SV].active = 1;
-    expo_override[EXPO_SV].value = 600;
+    expo_override[EXPO_SV].value = 768;
     iso_mode_fixed = 0;
     mock_sv_error = 1;
     iso_override_to_fixed_mode();
     TEST_ASSERT_EQUAL_INT(0, prop_writes[PROPCASE_ISO_MODE]);
-    TEST_ASSERT_EQUAL_INT(600, expo_override[EXPO_SV].value);
+    TEST_ASSERT_EQUAL_INT(768, expo_override[EXPO_SV].value);
     TEST_ASSERT_EQUAL_INT(0, iso_mode_fixed);
     TEST_ASSERT_EQUAL_INT(0, iso_gain_pending);
 
@@ -344,8 +344,8 @@ void test_iso_override_to_fixed_mode_and_restore(void)
     prop_reset();
     mock_sv_error = 0;
     expo_override[EXPO_SV].active = 1;
-    expo_override[EXPO_SV].value = 600;
-    iso_user_mode = 80;
+    expo_override[EXPO_SV].value = 768;
+    iso_user_mode = 200;
     iso_auto_restore_pending = 0;
     iso_override_to_fixed_mode();
     TEST_ASSERT_EQUAL_INT(800, iso_mode_fixed);
@@ -394,11 +394,11 @@ void test_capt_seq_expo_override_keeps_changes_and_fixes_iso(void)
     prop_set_direct(PROPCASE_ISO_MODE, 1);
     prop_set_direct(PROPCASE_TV, 100);
     prop_set_direct(PROPCASE_AV, 200);
-    prop_set_direct(PROPCASE_SV, 300);
+    prop_set_direct(PROPCASE_SV, 672); // Sv96 for ISO 400
     mock_hook_active = 1;
     mock_hook_tv = -1; // unchanged
     mock_hook_av = 250; // changed by Canon/CHDK hook
-    mock_sv96 = 384;
+    mock_sv96 = 672;
     mock_iso_result = 400;
 
     capt_seq_expo_override_c();
@@ -409,7 +409,7 @@ void test_capt_seq_expo_override_keeps_changes_and_fixes_iso(void)
     TEST_ASSERT_EQUAL_INT(1, expo_override[EXPO_AV].active);
     TEST_ASSERT_EQUAL_INT(250, expo_override[EXPO_AV].value);
     TEST_ASSERT_EQUAL_INT(1, expo_override[EXPO_SV].active);
-    TEST_ASSERT_EQUAL_INT(384, expo_override[EXPO_SV].value);
+    TEST_ASSERT_EQUAL_INT(672, expo_override[EXPO_SV].value);
     TEST_ASSERT_EQUAL_INT(1, iso_user_mode);
     TEST_ASSERT_EQUAL_INT(400, prop_value[PROPCASE_ISO_MODE]);
     TEST_ASSERT_EQUAL_INT(400, iso_mode_fixed);
@@ -429,7 +429,7 @@ void test_capt_seq_raw_hook_restores_iso_mode_and_tracks_bracketing(void)
     prop_set_direct(PROPCASE_ISO_MODE, 400);
     prop_set_direct(PROPCASE_TV, 100);
     prop_set_direct(PROPCASE_AV, 250);
-    prop_set_direct(PROPCASE_SV, 300);
+    prop_set_direct(PROPCASE_SV, 672);
     mock_hook_active = 1;
     mock_hook_tv = 150; // bracketing changes Tv for next frame
     mock_hook_av = -1;
@@ -458,7 +458,7 @@ void test_fix_exif_overrides_writes_active_entries(void)
     expo_override[EXPO_AV].active = 1;
     expo_override[EXPO_AV].value = 300;
     expo_override[EXPO_SV].active = 1;
-    expo_override[EXPO_SV].value = 450;
+    expo_override[EXPO_SV].value = 768;
 
     fix_exif_overrides(shot);
 
@@ -473,13 +473,13 @@ void test_fix_exif_overrides_writes_active_entries(void)
     TEST_ASSERT_EQUAL_INT(PROPCASE_AV, inst_set_calls[3].id);
     TEST_ASSERT_EQUAL_INT(300, inst_set_calls[3].value);
     TEST_ASSERT_EQUAL_INT(PROPCASE_SV, inst_set_calls[4].id);
-    TEST_ASSERT_EQUAL_INT(450, inst_set_calls[4].value);
+    TEST_ASSERT_EQUAL_INT(768, inst_set_calls[4].value);
 
     for (i = 0; i < EXPO_COUNT; i++)
         TEST_ASSERT_EQUAL_INT(1, prop_writes[expo_override[i].prop]);
     TEST_ASSERT_EQUAL_INT(600, prop_value[PROPCASE_TV]);
     TEST_ASSERT_EQUAL_INT(300, prop_value[PROPCASE_AV]);
-    TEST_ASSERT_EQUAL_INT(450, prop_value[PROPCASE_SV]);
+    TEST_ASSERT_EQUAL_INT(768, prop_value[PROPCASE_SV]);
 
     // Low/invalid per-shot property copy pointer: skip everything.
     inst_set_count = 0;

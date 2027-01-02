@@ -140,9 +140,6 @@ void setUp(void)
     conf.raw_ev_histo_save_for_image = 0;
 
     running = 1;
-
-    for (i = 0; i < 3; i++)
-        TEST_ASSERT_EQUAL_UINT(0, rh.histo[i][0]);
 }
 
 void tearDown(void)
@@ -173,6 +170,10 @@ void test_dark_pixels_clamp_to_darkest_bucket_with_black_511(void)
         TEST_ASSERT_EQUAL_UINT(4, histo_total(ch));
         TEST_ASSERT_EQUAL_UINT(4, rh.under_exposed[ch]);
         TEST_ASSERT_EQUAL_UINT(0, rh.over_exposed[ch]);
+        TEST_ASSERT_EQUAL_UINT(1000, rh.under_pct[ch]);
+        TEST_ASSERT_EQUAL_UINT(0, rh.over_pct[ch]);
+        TEST_ASSERT_EQUAL_UINT(31, rh.under_bar[ch]);
+        TEST_ASSERT_EQUAL_UINT(31, rh.histo_bar[ch][rh.ev_max - 1]);
         assert_only_bucket(ch, rh.ev_max - 1, 4);
     }
 }
@@ -229,8 +230,27 @@ void test_white_level_change_rebuilds_bucket_table_per_shot(void)
     {
         TEST_ASSERT_EQUAL_UINT(0, rh.under_exposed[ch]);
         TEST_ASSERT_EQUAL_UINT(4, rh.over_exposed[ch]);
+        TEST_ASSERT_EQUAL_UINT(0, rh.under_pct[ch]);
+        TEST_ASSERT_EQUAL_UINT(1000, rh.over_pct[ch]);
+        TEST_ASSERT_EQUAL_UINT(31, rh.over_bar[ch]);
+        TEST_ASSERT_EQUAL_UINT(31, rh.histo_bar[ch][0]);
+        TEST_ASSERT_EQUAL_INT(-1, rh.ettr_hint[ch]);
         assert_only_bucket(ch, 0, 4);
     }
+}
+
+void test_build_ignored_when_not_running(void)
+{
+    running = 0;
+    rh.sample_count = 7;
+    rh.histo[0][0] = 3;
+    fill_raw_uniform(5000);
+
+    build_raw_ev_histo();
+
+    TEST_ASSERT_EQUAL_UINT(7, rh.sample_count);
+    TEST_ASSERT_EQUAL_UINT(3, rh.histo[0][0]);
+    TEST_ASSERT_EQUAL_UINT(0, get_raw_pixel_fake.call_count);
 }
 
 void test_bayer_cfa_channels_are_separated(void)
@@ -280,5 +300,6 @@ int main(void)
     RUN_TEST(test_dark_pixels_clamp_to_darkest_bucket_with_black_511);
     RUN_TEST(test_white_level_change_rebuilds_bucket_table_per_shot);
     RUN_TEST(test_bayer_cfa_channels_are_separated);
+    RUN_TEST(test_build_ignored_when_not_running);
     return UNITY_END();
 }
