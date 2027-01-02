@@ -26,18 +26,27 @@ void startup(int core) {
 	boot();
 }
 
+// Canon leaves the lens name empty when no lens type is reported (lens without contacts).
+// The name is not NUL-terminated and its length field can be stale, so check the first byte.
+static int lens_tag_present(void) {
+	char *name = 0;
+	unsigned char len = 0;
+	_get_ef_lens_name(&name, &len);
+	return name && len > 0 && name[0] != 0;
+}
+
 /**
  * @header shooting.h
  */
 int get_effective_focal_length(__attribute__ ((unused))int zp) {
-	return _GetLensCurrentFocalLength() * 1600;
+	return lens_tag_present() ? _GetLensCurrentFocalLength() * 1600 : 0;
 }
 
 /**
  * @header shooting.h
  */
 int get_focal_length(__attribute__ ((unused))int zp) {
-	return _GetLensCurrentFocalLength() * 1000;
+	return lens_tag_present() ? _GetLensCurrentFocalLength() * 1000 : 0;
 }
 
 /**
@@ -45,7 +54,10 @@ int get_focal_length(__attribute__ ((unused))int zp) {
  */
 int get_zoom_x(__attribute__ ((unused))int zp) {
 	// ratio x10; wide is 0 without a lens
-	int wide = _GetLensWideFocalLength();
+	int wide;
+	if (!lens_tag_present())
+		return 10;
+	wide = _GetLensWideFocalLength();
 	return wide ? _GetLensCurrentFocalLength() * 10 / wide : 10;
 }
 
@@ -65,6 +77,11 @@ void get_lens_name(char *buf, int size) {
 // DNG LensInfo focal range (mm) from the fitted lens; the f-numbers stay 0/1 (unknown), as in
 // Canon's LensSpecification. 0 without a lens or with a lens without contacts.
 void update_dng_lens_info(void) {
+	static const int no_lens_info[8] = CAM_DNG_LENS_INFO;
+	if (!lens_tag_present()) {
+		memcpy(camera_sensor.lens_info, no_lens_info, sizeof(no_lens_info));
+		return;
+	}
 	camera_sensor.lens_info[0] = _GetLensWideFocalLength();
 	camera_sensor.lens_info[2] = _GetLensTeleFocalLength();
 }

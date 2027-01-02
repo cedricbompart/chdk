@@ -128,6 +128,14 @@ static void shooting_recalc_conf_autoiso_values()
     shooting_calc_autoiso_coef( shutter1_values[conf.autoiso_shutter_enum] );
 }
 
+// Min shutter (in 1/s) for the "Auto" setting, from the focal length; 0 means the lens focal length is unknown.
+static int autoiso_focal_min_shutter(int focal, int user_factor, int is_factor)
+{
+    if (focal <= 0)
+        return 0;
+    return focal * user_factor / (is_factor * 1000);
+}
+
 void shooting_set_autoiso(int iso_mode)
 {
     short max_iso;
@@ -176,7 +184,11 @@ void shooting_set_autoiso(int iso_mode)
     if (min_shutter == 0)
     {
         short IS_factor = (shooting_get_is_mode()<=1)?conf.autoiso_is_factor:1;
-        min_shutter = get_focal_length(lens_get_zoom_point())*conf.autoiso_user_factor / (IS_factor*1000);
+        min_shutter = autoiso_focal_min_shutter(get_focal_length(lens_get_zoom_point()),
+                                                conf.autoiso_user_factor, IS_factor);
+        // No focal length (manual lens): leave Canon's exposure alone.
+        if (min_shutter <= 0)
+            return;
         //min_shutter is NOT 1/Xs but optimized for the calculation.
         if (shutter2_values[conf.autoiso2_shutter_enum])
             shooting_calc_autoiso_coef( min_shutter );

@@ -51,6 +51,7 @@ long set_property_case(long id, void *buf, long bufsize)
 
 /* ---- firmware mocks ---- */
 static int mock_av_open, mock_av_close;
+static int mock_current_av;
 static int mock_iso_result, mock_sv_result, mock_sv_error;
 static short mock_sv96;
 static int last_iso_sv;
@@ -77,6 +78,11 @@ void _GetUsableAvRange(short *open_av96, short *close_av96)
 {
     *open_av96 = (short)mock_av_open;
     *close_av96 = (short)mock_av_close;
+}
+
+long _GetCurrentAvValue(void)
+{
+    return mock_current_av;
 }
 
 int _IsoFromSv96(int sv96)
@@ -129,8 +135,10 @@ void shooting_expo_param_override_thumb(void)
     if (mock_hook_active) {
         if (mock_hook_tv >= 0)
             prop_set_direct(PROPCASE_TV, mock_hook_tv);
-        if (mock_hook_av >= 0)
+        if (mock_hook_av >= 0) {
             prop_set_direct(PROPCASE_AV, mock_hook_av);
+            prop_set_direct(PROPCASE_AV2, mock_hook_av);
+        }
     }
 }
 
@@ -150,8 +158,10 @@ void capt_seq_hook_raw_here(void)
     if (mock_hook_active) {
         if (mock_hook_tv >= 0)
             prop_set_direct(PROPCASE_TV, mock_hook_tv);
-        if (mock_hook_av >= 0)
+        if (mock_hook_av >= 0) {
             prop_set_direct(PROPCASE_AV, mock_hook_av);
+            prop_set_direct(PROPCASE_AV2, mock_hook_av);
+        }
     }
 }
 
@@ -166,6 +176,7 @@ void setUp(void)
 
     mock_av_open = 352; // M6 EF-M 18-55 mm wide: f/3.5 to f/5.6
     mock_av_close = 480;
+    mock_current_av = 168;
     mock_iso_result = 800;
     mock_sv96 = 768;
     mock_sv_error = 0;
@@ -267,14 +278,15 @@ void test_expdrv_apply_overrides_clamps_av_and_applies_iso_gain_once(void)
     TEST_ASSERT_EQUAL_INT(100, expo_override[EXPO_AV].value);
     TEST_ASSERT_EQUAL_INT(350, msg[2]);
 
-    // Equal range = no lens: Active AV is left as the requested value.
+    // Equal range = manual lens / no contacts: Canon's Av stays in the message.
     msg[2] = 350;
     expo_override[EXPO_AV].active = 1;
     expo_override[EXPO_AV].value = 100;
     mock_av_open = 352;
     mock_av_close = 352;
     expdrv_apply_overrides(msg);
-    TEST_ASSERT_EQUAL_INT(100, msg[2]);
+    TEST_ASSERT_EQUAL_INT(350, msg[2]);
+    TEST_ASSERT_EQUAL_INT(100, expo_override[EXPO_AV].value);
 
     // ISO gain is applied once, then pending cleared.
     expo_override[EXPO_AV].active = 0;
@@ -417,6 +429,51 @@ void test_capt_seq_expo_override_keeps_changes_and_fixes_iso(void)
     TEST_ASSERT_EQUAL_INT(1, iso_auto_restore_pending);
     TEST_ASSERT_EQUAL_INT(1, iso_auto_restore_mode);
     TEST_ASSERT_EQUAL_INT(400, iso_auto_restore_set);
+    TEST_ASSERT_EQUAL_INT(0, prop_writes[PROPCASE_AV]);
+    TEST_ASSERT_EQUAL_INT(0, prop_writes[PROPCASE_AV2]);
+}
+
+void test_capt_seq_expo_override_blocks_av_without_lens(void)
+{
+    conf.override_disable = 0;
+    conf.av_override_enabled = 1;
+    conf.tv_override_enabled = 0;
+    conf.iso_override_koef = 0;
+
+    prop_set_direct(PROPCASE_AV, 576);
+    prop_set_direct(PROPCASE_AV2, 576);
+    mock_av_open = 168;
+    mock_av_close = 168;
+    mock_current_av = 168;
+    mock_hook_active = 1;
+    mock_hook_tv = -1;
+    mock_hook_av = 576;
+
+    capt_seq_expo_override_c();
+
+    TEST_ASSERT_EQUAL_INT(168, prop_value[PROPCASE_AV]);
+    TEST_ASSERT_EQUAL_INT(168, prop_value[PROPCASE_AV2]);
+    TEST_ASSERT_EQUAL_INT(168, expo_override[EXPO_AV].value);
+    TEST_ASSERT_EQUAL_INT(0, expo_override[EXPO_AV].active);
+}
+
+void test_capt_seq_raw_hook_blocks_av_without_lens(void)
+{
+    prop_set_direct(PROPCASE_AV, 168);
+    prop_set_direct(PROPCASE_AV2, 168);
+    mock_av_open = 168;
+    mock_av_close = 168;
+    mock_current_av = 168;
+    mock_hook_active = 1;
+    mock_hook_tv = -1;
+    mock_hook_av = 576; // Av bracketing writes the next frame's value
+
+    capt_seq_raw_hook_c();
+
+    TEST_ASSERT_EQUAL_INT(168, prop_value[PROPCASE_AV]);
+    TEST_ASSERT_EQUAL_INT(168, prop_value[PROPCASE_AV2]);
+    TEST_ASSERT_EQUAL_INT(168, expo_override[EXPO_AV].value);
+    TEST_ASSERT_EQUAL_INT(0, expo_override[EXPO_AV].active);
 }
 
 void test_capt_seq_raw_hook_restores_iso_mode_and_tracks_bracketing(void)
@@ -481,6 +538,22 @@ void test_fix_exif_overrides_writes_active_entries(void)
     TEST_ASSERT_EQUAL_INT(300, prop_value[PROPCASE_AV]);
     TEST_ASSERT_EQUAL_INT(768, prop_value[PROPCASE_SV]);
 
+    // Manual lens / no contacts: skip the Av override in EXIF and live properties.
+    inst_set_count = 0;
+    prop_reset();
+    expo_override[EXPO_TV].active = 0;
+    expo_override[EXPO_AV].active = 1;
+    expo_override[EXPO_AV].value = 300;
+    expo_override[EXPO_SV].active = 0;
+    mock_av_open = 352;
+    mock_av_close = 352;
+    fix_exif_overrides(shot);
+    TEST_ASSERT_EQUAL_INT(0, inst_set_count);
+    TEST_ASSERT_EQUAL_INT(0, prop_writes[PROPCASE_AV]);
+    TEST_ASSERT_EQUAL_INT(0, prop_writes[PROPCASE_AV2]);
+    mock_av_open = 352;
+    mock_av_close = 480;
+
     // Low/invalid per-shot property copy pointer: skip everything.
     inst_set_count = 0;
     prop_reset();
@@ -508,6 +581,8 @@ int main(void)
     RUN_TEST(test_expdrv_apply_overrides_clamps_av_and_applies_iso_gain_once);
     RUN_TEST(test_iso_override_to_fixed_mode_and_restore);
     RUN_TEST(test_capt_seq_expo_override_keeps_changes_and_fixes_iso);
+    RUN_TEST(test_capt_seq_expo_override_blocks_av_without_lens);
+    RUN_TEST(test_capt_seq_raw_hook_blocks_av_without_lens);
     RUN_TEST(test_capt_seq_raw_hook_restores_iso_mode_and_tracks_bracketing);
     RUN_TEST(test_fix_exif_overrides_writes_active_entries);
     return UNITY_END();

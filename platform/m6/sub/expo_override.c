@@ -23,7 +23,7 @@
  * What is handled where (tested status in platform/m6/notes.txt):
  *   Tv   override (menu, script), single shot and burst; bracketing   shutter_apex2us
  *   Av   override (menu, script), single shot and burst; bracketing   expdrv_apply_overrides,
- *        clamped to the lens range (no clamp for a lens without contacts)
+ *        clamped to the lens range (disabled for a lens without contacts)
  *   ISO  override (menu, script), single shot and burst; bracketing, user ISO fixed or Auto: a
  *        fixed ISO mode is set at shot start (frame 1) or in the raw hook (next frame) and its gain
  *        applied in expdrv_apply_overrides; CHDK's restore puts back a fixed user ISO,
@@ -172,17 +172,48 @@ void iso_auto_restore(void)
  */
 extern void _GetUsableAvRange(short *open_av96, short *close_av96);
 
-static short clamp_av96_to_lens(short av96)
+// Returns 0 for a lens without contacts; its Av cannot be controlled, so Canon's Av is kept.
+static int lens_av96_range(short *open_av96, short *close_av96)
 {
-    short open_av96 = 0, close_av96 = 0;
-    _GetUsableAvRange(&open_av96, &close_av96);
-    if (close_av96 <= open_av96)
-        return av96;
+    short open = 0, close = 0;
+    _GetUsableAvRange(&open, &close);
+    if (close <= open)
+        return 0;
+    if (open_av96)
+        *open_av96 = open;
+    if (close_av96)
+        *close_av96 = close;
+    return 1;
+}
+
+static short clamp_av96_to_range(short av96, short open_av96, short close_av96)
+{
     if (av96 < open_av96)
         return open_av96;
     if (av96 > close_av96)
         return close_av96;
     return av96;
+}
+
+static short clamp_av96_to_lens(short av96)
+{
+    short open_av96 = 0, close_av96 = 0;
+    if (!lens_av96_range(&open_av96, &close_av96))
+        return av96;
+    return clamp_av96_to_range(av96, open_av96, close_av96);
+}
+
+// A lens without contacts cannot be stopped down by CHDK: put Canon's current Av back.
+static void restore_canon_av_without_lens(void)
+{
+    short av;
+    if (lens_av96_range(0, 0))
+        return;
+    av = (short)_GetCurrentAvValue();
+    set_property_case(PROPCASE_AV, &av, sizeof(av));
+    set_property_case(PROPCASE_AV2, &av, sizeof(av));
+    expo_override[EXPO_AV].value = av;
+    expo_override[EXPO_AV].active = 0;
 }
 
 /*---------------------------------------------------------------------------------------------------
@@ -205,6 +236,7 @@ void capt_seq_expo_override_c(void)
     extern void shooting_expo_param_override_thumb(void);
     shooting_expo_param_override_thumb();
     expo_override_keep_changes(1, enabled);
+    restore_canon_av_without_lens();
     iso_override_to_fixed_mode();
 }
 
@@ -216,8 +248,12 @@ void expdrv_apply_overrides(short *msg)
     expo_override[EXPO_AV].metered = msg[2];
     expo_override[EXPO_SV].metered = msg[4];
     if (expo_override[EXPO_AV].active) {
-        expo_override[EXPO_AV].value = clamp_av96_to_lens(expo_override[EXPO_AV].value);
-        msg[2] = expo_override[EXPO_AV].value;
+        short open_av96 = 0, close_av96 = 0;
+        if (lens_av96_range(&open_av96, &close_av96)) {
+            expo_override[EXPO_AV].value =
+                clamp_av96_to_range(expo_override[EXPO_AV].value, open_av96, close_av96);
+            msg[2] = expo_override[EXPO_AV].value;
+        }
     }
     iso_gain_apply(msg);
 }
@@ -253,6 +289,7 @@ static void fix_exif_overrides(char **shot)
         expo_override_t *o = &expo_override[k];
         short v = o->value;
         if (!o->active) continue;
+        if (k == EXPO_AV && !lens_av96_range(0, 0)) continue;
         _PropCaseInstSet(inst, o->exif_prop, &v, sizeof(v));
         if (o->exif_prop != o->prop)
             _PropCaseInstSet(inst, o->prop, &v, sizeof(v));
@@ -275,5 +312,6 @@ void capt_seq_raw_hook_c(void)
     update_dng_lens_info();     // read by the DNG header code in the CHDK raw hook
     capt_seq_hook_raw_here();
     expo_override_keep_changes(0, 0);
+    restore_canon_av_without_lens();
     iso_override_to_fixed_mode();
 }

@@ -50,8 +50,8 @@ works:
   the EXIF and DNG would say the lower value
 - CHDK Av is clamped to the lens's aperture range at its current zoom
   (EF-M 18-55mm at 18 mm: f/3.7 to f/22), so the image and its EXIF
-  and DNG show the aperture actually used. Lenses without contacts are
-  not clamped
+  and DNG show the aperture actually used. With a lens without contacts
+  Av is left to Canon (override disabled)
 - DNG white level: set on every shot from Canon's own digital gain
   trim, so it matches where the raw clips: 13508 at ISO 320 and 640,
   13262 at ISO 1250, 16383 at ISO 400, 800, 1600, 3200 and 12800. At ISO
@@ -117,7 +117,8 @@ known issues:
   a change requested during another change is ignored
 
 not tested yet:
-- Av clamp with a manual lens (no contacts) and at other zoom positions
+- Av bracketing with a manual lens (no contacts)
+- lens range at other zoom positions (18-55)
 - long exposure noise reduction (dark frame) control
 - movie settings, FI2
 - PTP (chdkptp), edge detection and zebra on an HDMI display
@@ -183,8 +184,14 @@ Exposure overrides by scenario (all in sub/expo_override.c):
   burst, bracketing                works       works         works (fixed or Auto,
                                                              also in P)
   EXIF, CR2 and DNG of each frame  works       works         works
-  manual lens (no contacts)        -           not tested    -
-Av is clamped to the lens range; a lens without contacts is not clamped.
+  manual lens (no contacts)        -           blocked       -
+Av is clamped to the lens range; a lens without contacts keeps Canon's Av,
+and Av bracketing is ignored too. DNG lens tags are zero/empty for them,
+like Canon's files; DNG FNumber still reports Canon's internal f/1.8.
+A script `set_av96(v, SET_NOW)` with such a lens is undone at the next shot
+start (get_av96()/OSD may show the scripted value until then). CHDK Auto
+ISO with min shutter Auto is skipped when the focal length is unknown; fixed
+min shutters work.
 
 ---- Memory browser and MMU ----
 Memory map, from the MMU tables at runtime (GM1.01A):

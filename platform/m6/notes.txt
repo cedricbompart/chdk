@@ -30,7 +30,8 @@ works:
   burst, plus bracketing; EXIF, CR2 and DNG show each frame's exposure
   and ISO returns to its previous value afterwards
 - CHDK ISO is limited to 100 (Canon's lowest ISO); Av is clamped to the
-  fitted lens range (not for lenses without contacts); Tv supports
+  fitted lens range and left to Canon for lenses without contacts (DNG
+  lens tags are empty/zero for them, as in Canon's files); Tv supports
   250 s to 1/4000
 - DNG white level follows Canon's digital gain trim per shot, and the
   RAW histogram uses that white level
@@ -72,7 +73,8 @@ known issues:
   a pending change is ignored
 
 not tested yet:
-- Av clamp with a manual lens (no contacts) and at other zoom positions
+- Av bracketing with a manual lens (no contacts)
+- lens range at other zoom positions (18-55)
 - long exposure noise reduction (dark frame) control
 - movie settings, FI2
 - PTP (chdkptp), edge detection and zebra on an HDMI display

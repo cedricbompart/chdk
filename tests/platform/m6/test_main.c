@@ -126,6 +126,28 @@ void test_zoom_ratio_reporting(void)
     _GetLensCurrentFocalLength_fake.return_val = 18;
     TEST_ASSERT_EQUAL_INT(18000, get_focal_length(0));
     TEST_ASSERT_EQUAL_INT(28800, get_effective_focal_length(0));
+
+    // No lens tag (manual lens): focal length is unknown, same as Canon.
+    mock_lens_len = 0;
+    _GetLensCurrentFocalLength_fake.return_val = 50;
+    _GetLensWideFocalLength_fake.return_val = 50;
+    TEST_ASSERT_EQUAL_INT(0, get_focal_length(0));
+    TEST_ASSERT_EQUAL_INT(0, get_effective_focal_length(0));
+    TEST_ASSERT_EQUAL_INT(10, get_zoom_x(0));
+
+    // Empty lens name with a stale length field also counts as no lens tag.
+    mock_lens_name = (char *)"";
+    mock_lens_len = 12;
+    TEST_ASSERT_EQUAL_INT(0, get_focal_length(0));
+    TEST_ASSERT_EQUAL_INT(0, get_effective_focal_length(0));
+    TEST_ASSERT_EQUAL_INT(10, get_zoom_x(0));
+
+    // Null lens name pointer also counts as no lens tag.
+    mock_lens_name = NULL;
+    mock_lens_len = 12;
+    TEST_ASSERT_EQUAL_INT(0, get_focal_length(0));
+    TEST_ASSERT_EQUAL_INT(0, get_effective_focal_length(0));
+    TEST_ASSERT_EQUAL_INT(10, get_zoom_x(0));
 }
 
 void test_lens_name_copy_and_truncation(void)
@@ -162,6 +184,32 @@ void test_update_dng_lens_info(void)
     TEST_ASSERT_EQUAL_INT(-1, camera_sensor.lens_info[1]);
     TEST_ASSERT_EQUAL_INT(72, camera_sensor.lens_info[2]);
     TEST_ASSERT_EQUAL_INT(-1, camera_sensor.lens_info[3]);
+
+    // No lens tag (manual lens): Canon reports no lens specification.
+    mock_lens_len = 0;
+    _GetLensWideFocalLength_fake.return_val = 50;
+    _GetLensTeleFocalLength_fake.return_val = 50;
+    update_dng_lens_info();
+    for (i = 0; i < 8; i++)
+        TEST_ASSERT_EQUAL_INT((i & 1) ? 1 : 0, camera_sensor.lens_info[i]);
+
+    // Empty lens name with a stale length field is also no lens tag.
+    mock_lens_name = (char *)"";
+    mock_lens_len = 12;
+    for (i = 0; i < 8; i++)
+        camera_sensor.lens_info[i] = -1;
+    update_dng_lens_info();
+    for (i = 0; i < 8; i++)
+        TEST_ASSERT_EQUAL_INT((i & 1) ? 1 : 0, camera_sensor.lens_info[i]);
+
+    // Null lens name pointer is also no lens tag.
+    mock_lens_name = NULL;
+    mock_lens_len = 12;
+    for (i = 0; i < 8; i++)
+        camera_sensor.lens_info[i] = -1;
+    update_dng_lens_info();
+    for (i = 0; i < 8; i++)
+        TEST_ASSERT_EQUAL_INT((i & 1) ? 1 : 0, camera_sensor.lens_info[i]);
 }
 
 void test_battery_limits(void)
