@@ -164,7 +164,7 @@ void setUp(void)
     memset(&conf, 0, sizeof(conf));
     memset(&camera_info, 0, sizeof(camera_info));
 
-    mock_av_open = 192;
+    mock_av_open = 352; // M6 EF-M 18-55 mm wide: f/3.5 to f/5.6
     mock_av_close = 480;
     mock_iso_result = 800;
     mock_sv96 = 768;
@@ -204,17 +204,17 @@ void tearDown(void)
 
 void test_clamp_av96_to_lens(void)
 {
-    mock_av_open = 200;
-    mock_av_close = 400;
-    TEST_ASSERT_EQUAL_INT(200, clamp_av96_to_lens(100));
-    TEST_ASSERT_EQUAL_INT(200, clamp_av96_to_lens(200));
-    TEST_ASSERT_EQUAL_INT(300, clamp_av96_to_lens(300));
+    mock_av_open = 352; // f/3.5
+    mock_av_close = 480; // f/5.6
+    TEST_ASSERT_EQUAL_INT(352, clamp_av96_to_lens(100));
+    TEST_ASSERT_EQUAL_INT(352, clamp_av96_to_lens(352));
     TEST_ASSERT_EQUAL_INT(400, clamp_av96_to_lens(400));
-    TEST_ASSERT_EQUAL_INT(400, clamp_av96_to_lens(500));
+    TEST_ASSERT_EQUAL_INT(480, clamp_av96_to_lens(480));
+    TEST_ASSERT_EQUAL_INT(480, clamp_av96_to_lens(500));
 
     // Equal ends (no lens type / manual lens): leave the value unchanged.
-    mock_av_open = 300;
-    mock_av_close = 300;
+    mock_av_open = 400;
+    mock_av_close = 400;
     TEST_ASSERT_EQUAL_INT(123, clamp_av96_to_lens(123));
 }
 
@@ -248,13 +248,13 @@ void test_expdrv_apply_overrides_clamps_av_and_applies_iso_gain_once(void)
 
     expo_override[EXPO_AV].active = 1;
     expo_override[EXPO_AV].value = 100;
-    mock_av_open = 192; // M6 18-55 mm wide: f/3.5 to f/5.6
+    mock_av_open = 352; // M6 EF-M 18-55 mm wide: f/3.5 to f/5.6
     mock_av_close = 480;
 
     expdrv_apply_overrides(msg);
     TEST_ASSERT_EQUAL_INT(350, expo_override[EXPO_AV].metered);
-    TEST_ASSERT_EQUAL_INT(192, expo_override[EXPO_AV].value);
-    TEST_ASSERT_EQUAL_INT(192, msg[2]);
+    TEST_ASSERT_EQUAL_INT(352, expo_override[EXPO_AV].value);
+    TEST_ASSERT_EQUAL_INT(352, msg[2]);
     TEST_ASSERT_EQUAL_INT(-0xc00, expo_override[EXPO_SV].metered);
     TEST_ASSERT_EQUAL_INT(0, apply_iso_gain_calls);
 
@@ -271,8 +271,8 @@ void test_expdrv_apply_overrides_clamps_av_and_applies_iso_gain_once(void)
     msg[2] = 350;
     expo_override[EXPO_AV].active = 1;
     expo_override[EXPO_AV].value = 100;
-    mock_av_open = 192;
-    mock_av_close = 192;
+    mock_av_open = 352;
+    mock_av_close = 352;
     expdrv_apply_overrides(msg);
     TEST_ASSERT_EQUAL_INT(100, msg[2]);
 
