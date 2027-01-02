@@ -25,6 +25,8 @@ all: $(FLTS)
 
 # Parallel build: sublibraries must be ready before modules link.
 $(FLTS): | all-recursive
+$(llibc)/$Olibc.a $(llua)/$Oliblua.a $(lubasic)/$Olibubasic.a: | all-recursive
+	@:
 
 $O%.flt: $(llibc)/$Olibc.a
 	@echo '->' $@

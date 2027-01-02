@@ -16,9 +16,11 @@ else
     PALETTE_FILES=platform_palette.c platform_palette.h
 endif
 
-OBJS=main.o lib.o wrappers.o kbd.o shooting.o platform_palette.o
+OBJS=main.o lib.o wrappers.o kbd.o shooting.o platform_palette.o $(PLATFORM_OBJS)
 
 libplatform.a: $(OBJS)
+	@echo $^ '->' $@
+	$(AR) rcs $@ $^
 
 all: libplatform.a
 

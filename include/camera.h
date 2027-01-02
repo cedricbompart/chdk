@@ -174,8 +174,9 @@
     #undef  CAM_FORWARDMATRIX1                  // DNG camera forward matrix 1
     #undef  CAM_FORWARDMATRIX2                  // DNG camera forward matrix 2
     #undef  CAM_DNG_EXPOSURE_BIAS               // Specify DNG exposure bias value (to override default of -0.5 in the dng.c code)
-    #undef  CAM_CALC_BLACK_LEVEL                // Set this to enable dynamic Black Level calculation from RAW sensor data
-                                                // E.G. G1X may use black = 2048 for long exposures at high ISO
+    #undef  CAM_CALC_BLACK_LEVEL                // Set this when the port provides camera_black_level(): fill the shot's
+                                                // 2x2 CFA black levels in DNG row-major order and return the mean;
+                                                // return 0 to use the fixed CAM_BLACK_LEVEL instead
                                                 // TODO: Raw Merge code does not use this - merging files with different black points may give strange results
     #undef  CAM_CALC_WHITE_LEVEL                // Set this when the port provides camera_white_level(): the shot's clip level for the DNG,
                                                 // e.g. lower where the camera trims the sensor gain down digitally

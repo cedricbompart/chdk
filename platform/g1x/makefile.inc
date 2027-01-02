@@ -3,4 +3,5 @@
 # BLINK_LED_GPIO=0xc022c30c
 
 DIGIC = 50# DIGIC 5
+PLATFORM_OBJS=black_level.o
 

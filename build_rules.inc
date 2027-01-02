@@ -44,8 +44,8 @@ $O%.o: %.S
 	@echo $< '->' $@
 	$(CC) $(CFLAGS) -nostdinc -c -o $@ $<
 	
-# rule for building .a
-%.a:
+# rule for building library .a files in this directory's object dir
+$O%.a:
 	@echo $^ '->' $@
 	$(AR) rcs $@ $^
 

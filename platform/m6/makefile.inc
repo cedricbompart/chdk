@@ -46,3 +46,4 @@ CAM_DRAW_YUV=1
 # PLATFORM_CFLAGS, which arm_rules.inc appends.
 PLATFORM_CFLAGS+=-mtune=cortex-a9
 OPT_SCHEDULE_INSNS2=1
+PLATFORM_OBJS=black_level.o

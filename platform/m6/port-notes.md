@@ -26,12 +26,13 @@ works:
 - DNG saving: camera name, black level, active area, crop
   (matches the Canon JPEG area), CFA pattern and colour checked;
   the raw data is identical to the Canon CR2 of the same shot
-- DNG black level: measured from the masked border on every shot,
-  within about 2 of the dark frame level up to ISO 12800 and 4 at
-  ISO 25600 (511 at ISO 100-250, 2048 from ISO 320, falling to about
-  2025 at ISO 25600; dark frames at 1/100 and 4 s). The four 2x2 CFA
+- DNG black level: read from Canon's per-shot optical-black values, so
+  it matches the CR2 ColorData of the same shot. The four 2x2 CFA
   positions get their own BlackLevel values (BlackLevelRepeatDim 2x2),
-  covering the R/B-vs-G difference of up to about 10 at ISO 12800/25600
+  covering the R/B-vs-G difference of up to about 10 at
+  ISO 12800/25600. A 48-frame dark-frame run (ISO 100-25600, 1/100 and
+  4 s) matched ColorData exactly from ISO 320 to ISO 25600, including
+  the heated ISO 25600 4 s frames
 - DNG together with Canon RAW (turn off RAW Exceptions ->
   Disable Raw @ Canon RAW)
 - burst DNG: 10 frames in Continuous L, about 0.7 fps
@@ -103,7 +104,7 @@ known issues:
 - no focus control
 - the first frame of a CHDK ISO override keeps the black level of the
   ISO set before it (about 2048 from ISO 320 up, 511 up to ISO 250).
-  The DNG black level is measured, so the image is right, but
+  The DNG black level records that pedestal, so the image is right, but
   that frame has about 0.15 stop less highlight headroom
 - with Auto WB the DNG white balance can differ from the CR2's by up to
   about 7%: Canon refines its Auto WB from the image after CHDK has
@@ -140,7 +141,23 @@ shooting.c             ISO/Tv/Av tables (generated from Canon's own
                        set_capture_mode through CtrlSrv
 lib.c                  display, overlay, viewport sizes, LEDs, raw
                        buffer fallback
+black_level.c          per-shot DNG black levels from Canon's
+                       optical-black words (fallback CAM_BLACK_LEVEL)
 main.c, wrappers.c     focal length, battery, lens and focus wrappers
+
+Black level:
+  Canon keeps the shot's optical-black levels at 0x0015d258 (OrbbenMan.c
+  data): word 0 = G1, word 1 = R, word 2 = B, word 3 = G2; only the low
+  16 bits are used. The capture firmware updates them before the raw
+  hook and blocks in the hook while CHDK processes the raw, so the
+  values are stable when CHDK reads them. black_level.c reads the four
+  words once, checks each is in CAM_BLACK_LEVEL/2 .. CAM_WHITE_LEVEL/4
+  (255..4095 on the M6), and fills the 2x2 DNG levels in R, G1, G2, B
+  order. The scalar black level is their half-up mean. If a value is
+  missing or out of range, it returns 0 and core uses the fixed
+  CAM_BLACK_LEVEL (511). The old masked-border estimate was removed: it
+  matched CR2 closely on short exposures but read 20-38 counts high on
+  heated ISO 25600 4 s frames.
 
 Capture modes:
   Firmware mode list 0xe09d7ee8 has 29 u16 entries (plus 0xffff), with

@@ -20,6 +20,10 @@ works:
 - DNG saving: camera name, black level, active area, crop (JPEG area),
   CFA pattern, colour, lens tags (LensInfo/LensModel) and WB preset;
   raw data matches the Canon CR2 of the same shot
+- DNG black level uses Canon's per-shot optical-black levels, with a
+  separate value for each 2x2 CFA position; it matches the CR2 ColorData
+  of the same shot at ISO 320-25600, including long exposures (about
+  511 at ISO 100-250)
 - DNG together with Canon RAW (Disable Raw @ Canon RAW), and burst DNG
   (Continuous L, about 0.7 fps)
 - Tv, Av and ISO overrides from the menu and scripts, single shot and
@@ -57,8 +61,8 @@ known issues:
   instead of the RGBA overlay)
 - no focus control
 - the first frame of a CHDK ISO override keeps the black level of the
-  previous ISO (about 0.15 stop less highlight headroom); the measured
-  DNG black level keeps the image otherwise correct
+  previous ISO (about 0.15 stop less highlight headroom); the DNG black
+  level records the actual pedestal, so the image is otherwise correct
 - with Auto WB the DNG white balance can differ from the CR2 by up to
   about 7%, because Canon refines Auto WB after CHDK reads it
 - no DNG in Hybrid Auto: DNG saving conflicts with the digest movie, so

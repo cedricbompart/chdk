@@ -52,6 +52,8 @@ boot.o: boot.c
 	$(CC) $(CFLAGS) -nostdinc -c -o $@ $<
 
 libplatformsub.a: $(OBJS) bin_compat.h
+	@echo $(OBJS) '->' $@
+	$(AR) rcs $@ $(OBJS)
 
 .FORCE: ;
 entry.o: $(core)/entry.S .FORCE
